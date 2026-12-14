@@ -42,7 +42,11 @@ function createWindow() {
       symbolColor: "#B4BEB5",
       height: TITLE_BAR_HEIGHT,
     },
-    icon: path.join(__dirname, "../../build/icon.png"),
+    // Em dev o ícone vem de public/; no app empacotado, o Vite já o copiou para dist/.
+    icon: path.join(
+      __dirname,
+      app.isPackaged ? "../../dist/icon.png" : "../../public/icon.png",
+    ),
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       // Segurança: a interface não tem acesso ao Node; só ao que o preload expõe.

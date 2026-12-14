@@ -8,11 +8,12 @@ directories:
 files:
   - dist/**
   - dist-electron/**
-  - build/icon.png
   - package.json
 # Tudo (React, zod...) já vai dentro do bundle do Vite: nenhum node_modules no pacote.
 npmRebuild: false
 win:
+  # Ícone do .exe, do instalador e dos atalhos (PNG 512x512; o builder gera o .ico).
+  icon: public/icon.png
   target:
     - nsis
     - portable
