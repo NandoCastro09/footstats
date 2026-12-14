@@ -7,6 +7,7 @@ export const queryKeys = {
   matches: (filters: MatchFilters = {}) => ["matches", filters] as const,
   match: (id: string) => ["matches", "detail", id] as const,
   matchDetails: (id: string) => ["matches", "details", id] as const,
+  rounds: (competition: string) => ["rounds", competition] as const,
   competitions: ["competitions"] as const,
   standings: (competition: string) => ["standings", competition] as const,
   team: (id: string) => ["teams", id] as const,
@@ -19,6 +20,14 @@ export function useMatches(filters: MatchFilters = {}) {
     queryKey: queryKeys.matches(filters),
     queryFn: () => api.matches.list(filters),
     placeholderData: (previous) => previous,
+  });
+}
+
+export function useRounds(competition: string) {
+  return useQuery({
+    queryKey: queryKeys.rounds(competition),
+    queryFn: () => api.rounds.list(competition),
+    staleTime: 5 * 60_000,
   });
 }
 

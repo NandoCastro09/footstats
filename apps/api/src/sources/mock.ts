@@ -1,7 +1,7 @@
 import type { FormResult, Match, Scorer, Standing, Team } from "../types.js";
 import { buildMockDetails } from "../data/match-details.js";
 import { squadsByTeam } from "../data/players.js";
-import { season, seasonById, VISIBLE_ROUNDS, type MatchRecord } from "../data/season.js";
+import { recordAt, season, seasonById, type MatchRecord } from "../data/season.js";
 import { teams, teamsById, toSummary } from "../data/teams.js";
 import { DEFAULT_COMPETITION, listCompetitionInfo } from "../data/competitions.js";
 import type { DataSource } from "./types.js";
@@ -26,8 +26,8 @@ function toMatch(record: MatchRecord): Match {
   };
 }
 
-function computeStandings(): Standing[] {
-  const finished = season
+function computeStandings(records: MatchRecord[]): Standing[] {
+  const finished = records
     .filter((match) => match.status === "finished")
     .sort((a, b) => a.round - b.round);
 
@@ -80,9 +80,18 @@ function computeStandings(): Standing[] {
   return rows.map((row, index) => ({ position: index + 1, ...row }));
 }
 
-export function createMockSource(): DataSource {
-  const visibleMatches = season.filter((m) => VISIBLE_ROUNDS.includes(m.round)).map(toMatch);
-  const standings = computeStandings();
+export function createMockSource({ now = Date.now }: { now?: () => number } = {}): DataSource {
+  // Tudo é calculado na hora da consulta: um jogo que terminou já aparece encerrado
+  // e entra na classificação, sem precisar reiniciar a API.
+  const records = () => {
+    const at = now();
+    return season.map((fixture) => recordAt(fixture, at));
+  };
+  const standings = () => computeStandings(records());
+  const recordById = (id: string) => {
+    const fixture = seasonById.get(id);
+    return fixture ? recordAt(fixture, now()) : null;
+  };
   const scorers: Scorer[] = teams
     .flatMap((team) =>
       (squadsByTeam.get(team.id) ?? [])
@@ -111,19 +120,20 @@ export function createMockSource(): DataSource {
 
     listScorers: async () => scorers,
 
-    listMatches: async () => visibleMatches,
+    // A temporada inteira: quem decide rodada atual e destaques é lib/rounds.ts.
+    listMatches: async () => records().map(toMatch),
 
     findMatch: async (id) => {
-      const record = seasonById.get(id);
+      const record = recordById(id);
       return record ? toMatch(record) : null;
     },
 
     getMatchDetails: async (id) => {
-      const record = seasonById.get(id);
+      const record = recordById(id);
       return record ? buildMockDetails(record, toMatch(record)) : null;
     },
 
-    listStandings: async () => standings,
+    listStandings: async () => standings(),
 
     listTeams: async () =>
       teams.map(toSummary).sort((a, b) => a.name.localeCompare(b.name, "pt-BR")),
@@ -139,7 +149,7 @@ export function createMockSource(): DataSource {
         stadium: team.stadium,
         founded: team.founded,
         coach: { name: team.coach, photo: null, nationality: null, age: null },
-        standing: standings.find((row) => row.team.id === team.id) ?? null,
+        standing: standings().find((row) => row.team.id === team.id) ?? null,
         squad: squadsByTeam.get(team.id) ?? [],
       };
       return result;

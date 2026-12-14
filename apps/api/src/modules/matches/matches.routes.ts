@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
-import { matchParamsSchema, matchesQuerySchema } from "./matches.schemas.js";
-import { getMatch, getMatchDetails, listMatches } from "./matches.service.js";
+import { matchParamsSchema, matchesQuerySchema, roundsQuerySchema } from "./matches.schemas.js";
+import { getMatch, getMatchDetails, listMatches, listRounds } from "./matches.service.js";
 import { resolveCompetition } from "../../lib/competition.js";
 
 export async function matchesRoutes(app: FastifyInstance) {
@@ -8,6 +8,12 @@ export async function matchesRoutes(app: FastifyInstance) {
     const query = matchesQuerySchema.parse(request.query);
     const competition = resolveCompetition(app.dataSource, query.competition);
     return { data: await listMatches(app.dataSource, competition, query) };
+  });
+
+  app.get("/rounds", async (request) => {
+    const query = roundsQuerySchema.parse(request.query);
+    const competition = resolveCompetition(app.dataSource, query.competition);
+    return { data: await listRounds(app.dataSource, competition) };
   });
 
   app.get("/matches/:id", async (request) => {

@@ -8,13 +8,14 @@ import type {
   Prediction,
   PredictionInput,
   PredictionUpdateInput,
+  RoundsSummary,
   Scorer,
   Standing,
   Team,
 } from "../types";
 import { demoHeaders } from "./demoSettings";
+import { send, TransportError, type TransportRequest, type TransportResponse } from "./transport";
 
-const BASE_URL = (import.meta.env.VITE_API_URL ?? "http://localhost:3000").replace(/\/$/, "");
 const TIMEOUT_MS = 15_000;
 
 export class ApiError extends Error {
@@ -48,26 +49,32 @@ function isApiErrorBody(value: unknown): value is ApiErrorBody {
   );
 }
 
-// Função única usada por todas as chamadas: monta a URL, coloca timeout de 15 s
+interface RequestOptions {
+  method?: TransportRequest["method"];
+  body?: string;
+}
+
+// Função única usada por todas as chamadas: monta a requisição, coloca timeout de 15 s
 // e transforma qualquer falha (rede, timeout, 4xx, 5xx) em ApiError com mensagem em português.
-async function request<T>(path: string, init: RequestInit = {}, unwrap = true): Promise<T> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
+// Quem fala com a rede de fato é o transporte (./transport), que muda entre site e desktop.
+async function request<T>(path: string, init: RequestOptions = {}, unwrap = true): Promise<T> {
   const headers: Record<string, string> = {
     Accept: "application/json",
     ...demoHeaders(),
   };
   if (init.body) headers["Content-Type"] = "application/json";
 
-  let response: Response;
+  let response: TransportResponse;
   try {
-    response = await fetch(`${BASE_URL}${path}`, {
-      ...init,
-      headers: { ...headers, ...init.headers },
-      signal: controller.signal,
+    response = await send({
+      method: init.method ?? "GET",
+      path,
+      headers,
+      body: init.body,
+      timeoutMs: TIMEOUT_MS,
     });
   } catch (error) {
-    const timedOut = error instanceof DOMException && error.name === "AbortError";
+    const timedOut = error instanceof TransportError && error.kind === "timeout";
     throw new ApiError(
       0,
       timedOut ? "TIMEOUT" : "NETWORK_ERROR",
@@ -75,15 +82,13 @@ async function request<T>(path: string, init: RequestInit = {}, unwrap = true): 
         ? "O servidor demorou para responder. Se ele estava em repouso, pode levar até 1 minuto para iniciar. Tente novamente."
         : "Não foi possível conectar ao servidor. Verifique sua conexão."
     );
-  } finally {
-    clearTimeout(timeout);
   }
 
   if (response.status === 204) return undefined as T;
 
-  const body: unknown = await response.json().catch(() => null);
+  const { body } = response;
 
-  if (!response.ok) {
+  if (response.status < 200 || response.status >= 300) {
     // A nossa API sempre responde erro como { error, message, details }.
     if (isApiErrorBody(body)) {
       throw new ApiError(response.status, body.error, body.message, body.details);
@@ -111,6 +116,8 @@ export interface MatchFilters {
   competition?: string;
   status?: MatchStatus;
   search?: string;
+  /** Uma rodada inteira. Sem ela, a API devolve os destaques (rodada atual ± 1). */
+  round?: number;
 }
 
 export interface ScorerFilters {
@@ -123,10 +130,15 @@ export const api = {
   health: () => request<{ status: string; dataSource: DataSourceInfo }>("/health", {}, false),
   matches: {
     list: (filters: MatchFilters = {}) =>
-      request<Match[]>(`/api/matches${toQuery({ ...filters })}`),
+      request<Match[]>(
+        `/api/matches${toQuery({ ...filters, round: filters.round ? String(filters.round) : undefined })}`
+      ),
     get: (id: string) => request<Match>(`/api/matches/${encodeURIComponent(id)}`),
     details: (id: string) =>
       request<MatchDetails>(`/api/matches/${encodeURIComponent(id)}/details`),
+  },
+  rounds: {
+    list: (competition: string) => request<RoundsSummary>(`/api/rounds${toQuery({ competition })}`),
   },
   competitions: {
     list: () => request<Competition[]>("/api/competitions"),

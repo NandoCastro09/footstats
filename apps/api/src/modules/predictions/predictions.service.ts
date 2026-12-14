@@ -43,7 +43,8 @@ export function createPredictionsService(source: DataSource) {
     if (!match) {
       throw validationError({ matchId: "Partida não encontrada." });
     }
-    if (match.status !== "scheduled") {
+    // O horário também conta: a fonte real às vezes demora para marcar um jogo como iniciado.
+    if (match.status !== "scheduled" || Date.parse(match.kickoff) <= Date.now()) {
       throw validationError({
         matchId: "Só é possível palpitar em partidas que ainda não começaram.",
       });

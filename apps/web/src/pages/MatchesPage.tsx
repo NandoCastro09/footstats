@@ -12,7 +12,7 @@ import Skeleton, { SkeletonRegion } from "../components/Skeleton";
 import { FeaturedMatchSkeleton, MatchListSkeleton } from "../components/skeletons/PageSkeletons";
 import LeagueTag from "../components/LeagueTag";
 import { fieldBase, fieldState } from "../components/styles";
-import { useMatches } from "../hooks/useApi";
+import { useMatches, useRounds } from "../hooks/useApi";
 import { useDebouncedValue } from "../hooks/useDebouncedValue";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { useLeague } from "../league/leagueContext";
@@ -64,13 +64,11 @@ function MatchSection({
   title,
   icon,
   items,
-  currentRound,
 }: {
   status: MatchStatus;
   title: string;
   icon?: ReactNode;
   items: Match[];
-  currentRound?: number;
 }) {
   const [visible, setVisible] = useState(PAGE);
   const listId = useId();
@@ -98,7 +96,7 @@ function MatchSection({
             <ul className="space-y-3">
               {dayMatches.map((match) => (
                 <li key={match.id}>
-                  <MatchCard match={match} currentRound={currentRound} />
+                  <MatchCard match={match} />
                 </li>
               ))}
             </ul>
@@ -140,6 +138,7 @@ export default function MatchesPage() {
       search: debouncedSearch || undefined,
     });
   const { data: allMatches, isPlaceholderData: allFromOtherLeague } = useMatches({ competition });
+  const { data: rounds } = useRounds(competition);
 
   const summary = useMemo(() => {
     const all = allMatches ?? [];
@@ -152,10 +151,11 @@ export default function MatchesPage() {
       live: count("live"),
       scheduled: count("scheduled"),
       finished: count("finished"),
-      currentRound: currentRoundOf(all),
+      // A API calcula a rodada atual pelas datas; a conta local é só reserva.
+      currentRound: rounds?.currentRound ?? currentRoundOf(all),
       featured: all.find((match) => match.status === "live") ?? upcoming[0],
     };
-  }, [allMatches]);
+  }, [allMatches, rounds]);
 
   function updateParam(key: "status" | "q", value: string) {
     setParams(
@@ -319,7 +319,6 @@ export default function MatchesPage() {
                 title={group.title}
                 icon={group.icon}
                 items={items}
-                currentRound={summary.currentRound}
               />
             );
           })}

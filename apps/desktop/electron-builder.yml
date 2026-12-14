@@ -1,0 +1,25 @@
+# Empacotamento: `npm run package` gera o instalador em release/.
+appId: com.footstats.desktop
+productName: FootStats Desktop
+copyright: Equipe FootStats
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**
+  - dist-electron/**
+  - build/icon.png
+  - package.json
+# Tudo (React, zod...) já vai dentro do bundle do Vite: nenhum node_modules no pacote.
+npmRebuild: false
+win:
+  target:
+    - nsis
+    - portable
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  shortcutName: FootStats
+portable:
+  artifactName: ${productName}-${version}-portatil.${ext}

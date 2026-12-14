@@ -1,4 +1,7 @@
 packages:
   - "apps/*"
+  # O app desktop (Electron) tem instalação própria via npm: assim o deploy da API
+  # e do site não baixa o Electron. Veja apps/desktop/README.md.
+  - "!apps/desktop"
 allowBuilds:
   esbuild: false

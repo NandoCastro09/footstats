@@ -136,10 +136,10 @@ describe("football-data.org: conversão", () => {
     expect(ageOn(null, NOW)).toBeNull();
   });
 
-  it("lista só as partidas em destaque, já no nosso formato", async () => {
+  it("lista a temporada inteira (sem adiados/cancelados), já no nosso formato", async () => {
     const source = createFootballDataSource({ fetchJson: fakeFetch(), now: () => NOW });
     const matches = await source.listMatches("BSA");
-    expect(matches.map((m) => m.id).sort()).toEqual(["2", "3", "4", "6"]);
+    expect(matches.map((m) => m.id).sort()).toEqual(["1", "2", "3", "4", "6"]);
 
     const live = matches.find((m) => m.id === "3")!;
     expect(live).toMatchObject({
@@ -304,4 +304,41 @@ describe("reserva (fallback)", () => {
     expect(await source.listStandings("BSA")).toEqual([]);
     expect(source.info()).toMatchObject({ name: "football-data", fallback: false });
   });
+});
+
+describe("mock: o tempo passa", () => {
+  const MINUTE = 60_000;
+  const at = (offsetMin: number) => createMockSource({ now: () => Date.now() + offsetMin * MINUTE });
+  const played = async (source: DataSource) =>
+    (await source.listStandings("BSA")).reduce((sum, row) => sum + row.played, 0) / 2;
+
+  it("jogo ao vivo termina e entra na classificação", async () => {
+    const now = at(0);
+    const live = (await now.listMatches("BSA")).find((m) => m.status === "live" && (m.minute ?? 0) >= 80)!;
+    expect(live).toBeDefined();
+
+    const later = at(60);
+    const same = await later.findMatch(live.id);
+    expect(same?.status).toBe("finished");
+    expect(same?.minute).toBeNull();
+    expect(same!.homeScore! + same!.awayScore!).toBeGreaterThanOrEqual(live.homeScore! + live.awayScore!);
+    expect(await played(later)).toBeGreaterThan(await played(now));
+  });
+
+  it("o minuto do jogo ao vivo avança com o relógio", async () => {
+    const live = (await at(0).listMatches("BSA")).find((m) => m.status === "live" && (m.minute ?? 0) < 30)!;
+    const later = await at(10).findMatch(live.id);
+    expect(later?.status).toBe("live");
+    expect(later!.minute!).toBeGreaterThan(live.minute!);
+  });
+
+  it("jogo agendado começa no horário marcado", async () => {
+    const next = (await at(0).listMatches("BSA"))
+      .filter((m) => m.status === "scheduled")
+      .sort((a, b) => a.kickoff.localeCompare(b.kickoff))[0];
+    const untilKickoff = (Date.parse(next.kickoff) - Date.now()) / MINUTE;
+    expect((await at(untilKickoff + 5).findMatch(next.id))?.status).toBe("live");
+    expect((await at(untilKickoff + 120).findMatch(next.id))?.status).toBe("finished");
+  });
+
 });

@@ -1,0 +1,22 @@
+{
+  // Interface (processo de renderização). O Vite faz o bundle; aqui é só checagem de tipos.
+  // Os arquivos do site (@web/*) são checados pelo próprio apps/web (pnpm --filter @footstats/web lint/build).
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "types": ["vite/client"],
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "isolatedModules": true,
+    "allowImportingTsExtensions": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "paths": { "@web/*": ["../web/src/*"] }
+  },
+  "include": ["src", "shared"]
+}

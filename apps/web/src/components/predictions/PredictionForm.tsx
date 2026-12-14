@@ -87,7 +87,10 @@ export default function PredictionForm({ editing, onDone }: PredictionFormProps)
   const selectedMatchId = useWatch({ control, name: "matchId" });
   const commentLength = useWatch({ control, name: "comment" })?.length ?? 0;
 
-  const options = matchesQuery.data ?? [];
+  // Só jogos com horário no futuro: a fonte real às vezes demora para marcar um jogo como iniciado.
+  // (A API também recusa; aqui é só para nem oferecer a opção.)
+  const [openedAt] = useState(() => Date.now());
+  const options = (matchesQuery.data ?? []).filter((match) => Date.parse(match.kickoff) > openedAt);
   const matchOptions =
     editing && !options.some((match) => match.id === editing.matchId)
       ? [editing.match, ...options]

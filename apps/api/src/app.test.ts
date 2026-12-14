@@ -39,6 +39,31 @@ const validBody = (matchId: string) => ({
   comment: "Vai ser jogão",
 });
 
+describe("rodadas", () => {
+  it("GET /api/rounds lista as 38 rodadas e a atual", async () => {
+    const res = await app.inject({ url: "/api/rounds" });
+    expect(res.statusCode).toBe(200);
+    const { currentRound, rounds } = res.json().data;
+    expect(currentRound).toBe(33);
+    expect(rounds).toHaveLength(38);
+    expect(rounds[0]).toMatchObject({ round: 1, total: 10, finished: 10 });
+  });
+
+  it("?round=N devolve a rodada inteira em ordem de data", async () => {
+    const res = await app.inject({ url: "/api/matches?round=5" });
+    const data: Match[] = res.json().data;
+    expect(data).toHaveLength(10);
+    expect(data.every((m) => m.round === 5 && m.status === "finished")).toBe(true);
+    const kickoffs = data.map((m) => Date.parse(m.kickoff));
+    expect(kickoffs).toEqual([...kickoffs].sort((a, b) => a - b));
+  });
+
+  it("rodada inválida: 400 com mensagem", async () => {
+    const res = await app.inject({ url: "/api/matches?round=abc" });
+    expect(res.statusCode).toBe(400);
+  });
+});
+
 describe("matches", () => {
   it("lista partidas das 3 rodadas visíveis", async () => {
     const res = await app.inject({ url: "/api/matches" });

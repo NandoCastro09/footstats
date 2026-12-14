@@ -204,8 +204,8 @@ export function buildMockDetails(
     away: record.awayScore ?? 0,
   };
   for (const side of ["home", "away"] as Side[]) {
-    for (let i = 0; i < scores[side]; i++) {
-      const minute = randomInt(random, 1, end);
+    // Minutos fixos do calendário: o gol que saiu aos 23' continua aos 23' enquanto o jogo corre.
+    for (const minute of record.goals[side].slice(0, scores[side])) {
       const players = onPitch(side, minute);
       const scorer = weighted(players);
       scorer.goals++;

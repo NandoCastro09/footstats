@@ -27,6 +27,24 @@ export interface Match {
   minute: number | null;
   kickoff: string;
   venue: string;
+  /** Jogo fora da data da sua rodada: adiado (depois) ou antecipado (antes). */
+  rescheduled?: "postponed" | "brought-forward" | null;
+}
+
+/** Resumo de uma rodada. start/end ignoram jogos remarcados. */
+export interface Round {
+  round: number;
+  total: number;
+  finished: number;
+  live: number;
+  scheduled: number;
+  start: string;
+  end: string;
+}
+
+export interface RoundsSummary {
+  currentRound: number | null;
+  rounds: Round[];
 }
 
 export type LineupPosition = "G" | "D" | "M" | "F";

@@ -59,14 +59,15 @@ function TeamName({
   );
 }
 
-export default function MatchCard({ match, currentRound }: MatchCardProps) {
+export default function MatchCard({ match }: MatchCardProps) {
   const { homeTeam, awayTeam, homeScore, awayScore, status } = match;
   const hasScore = homeScore !== null && awayScore !== null;
   const finished = status === "finished" && hasScore;
   const live = status === "live";
   const homeWins = finished && homeScore > awayScore;
   const awayWins = finished && awayScore > homeScore;
-  const postponed = status === "scheduled" && currentRound !== undefined && match.round < currentRound;
+  // A API marca o jogo que saiu da data da sua rodada (lib/rounds.ts).
+  const rescheduled = match.rescheduled;
 
   return (
     <article
@@ -132,9 +133,9 @@ export default function MatchCard({ match, currentRound }: MatchCardProps) {
             <span className="truncate">{match.venue}</span>
           </span>
         )}
-        {postponed && (
+        {rescheduled && (
           <span className="rounded-full border border-alert/60 px-2 py-0.5 text-xs font-semibold uppercase tracking-[0.06em] text-alert-text">
-            Adiado
+            {rescheduled === "postponed" ? "Adiado" : "Antecipado"}
           </span>
         )}
       </div>

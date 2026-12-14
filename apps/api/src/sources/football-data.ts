@@ -30,7 +30,6 @@ const TTL = {
   teams: 12 * 60 * 60_000,
 };
 const FORM_LENGTH = 5;
-const DAY = 24 * 60 * 60_000;
 const LINEUPS_WINDOW = 90 * 60_000;
 
 interface FdTeamRef {
@@ -268,13 +267,6 @@ export function computeForm(matches: Match[], teamId: string): FormResult[] {
     });
 }
 
-export function isFeatured(match: Match, currentRound: number, now: number) {
-  if (match.status === "live") return true;
-  if (Math.abs(match.round - currentRound) <= 1) return true;
-  const untilKickoff = Date.parse(match.kickoff) - now;
-  return match.status === "scheduled" && untilKickoff > -DAY && untilKickoff < 7 * DAY;
-}
-
 interface FootballDataOptions {
   fetchJson: FetchJson;
   now?: () => number;
@@ -306,11 +298,7 @@ export function createFootballDataSource({
       const matches = data.matches
         .map((match) => toMatch(match, venues, code))
         .filter((match): match is Match => match !== null);
-      const pending = matches.filter((m) => m.status !== "finished").map((m) => m.round);
-      const currentRound =
-        data.matches.find((m) => m.season?.currentMatchday)?.season?.currentMatchday ??
-        (pending.length ? Math.min(...pending) : 0);
-      return { matches, byId: new Map(matches.map((m) => [m.id, m])), currentRound };
+      return { matches, byId: new Map(matches.map((m) => [m.id, m])) };
     });
   }
 
@@ -414,10 +402,8 @@ export function createFootballDataSource({
 
     listCompetitions: () => listCompetitionInfo(competitions, new Date(now())),
 
-    listMatches: async (code) => {
-      const { matches, currentRound } = await loadSeason(code);
-      return matches.filter((m) => isFeatured(m, currentRound, now()));
-    },
+    // A temporada inteira: quem decide rodada atual e destaques é lib/rounds.ts.
+    listMatches: async (code) => (await loadSeason(code)).matches,
 
     findMatch: async (id) => {
       for (const code of competitions) {
