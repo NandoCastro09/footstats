@@ -53,6 +53,12 @@ export const predictionBodySchema = z.object(
 // (o front não tem o e-mail completo para reenviar, só a versão mascarada).
 export const predictionUpdateSchema = predictionBodySchema.extend({ email: email.optional() });
 
+// Com conta Google, nome e e-mail vêm da conta: o que vier no corpo é ignorado.
+export const accountPredictionSchema = predictionBodySchema.extend({
+  name: z.string().optional(),
+  email: z.string().optional(),
+});
+
 export const predictionParamsSchema = z.object({ id: z.string().min(1) });
 
 export const predictionsQuerySchema = z.object({
@@ -60,4 +66,8 @@ export const predictionsQuerySchema = z.object({
 });
 
 export type PredictionInput = z.infer<typeof predictionBodySchema>;
-export type PredictionUpdateInput = z.infer<typeof predictionUpdateSchema>;
+/** Formato aceito pelo serviço: nome e e-mail podem faltar quando vêm da conta ou do palpite salvo. */
+export type PredictionUpdateInput = Omit<PredictionInput, "name" | "email"> & {
+  name?: string;
+  email?: string;
+};

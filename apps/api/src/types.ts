@@ -177,6 +177,8 @@ export interface DataSourceInfo {
 
 export interface PredictionRecord {
   id: string;
+  /** Conta que fez o palpite; null nos palpites antigos, feitos só com nome e e-mail. */
+  userId: string | null;
   name: string;
   email: string;
   matchId: string;
@@ -188,7 +190,28 @@ export interface PredictionRecord {
 }
 
 // O que a API devolve: o e-mail completo nunca sai do servidor, só a versão mascarada.
-export interface Prediction extends Omit<PredictionRecord, "email"> {
+export interface Prediction extends Omit<PredictionRecord, "email" | "userId"> {
   emailMasked: string;
   match: Match;
+  /** true quando o palpite está ligado a uma conta Google. */
+  fromAccount: boolean;
+  /** true quando quem fez a requisição é o dono do palpite. */
+  mine: boolean;
+}
+
+export interface UserRecord {
+  id: string;
+  googleSub: string;
+  email: string;
+  name: string;
+  pictureUrl: string | null;
+  createdAt: string;
+}
+
+/** O que a API devolve sobre a conta logada. */
+export interface PublicUser {
+  id: string;
+  email: string;
+  name: string;
+  pictureUrl: string | null;
 }

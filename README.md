@@ -279,6 +279,10 @@ Os outros valores padrão já funcionam localmente. Para alterá-los, copie os e
 [`apps/api/.env.example`](apps/api/.env.example) para `apps/api/.env` (`PORT`,
 `CORS_ORIGIN`, `DATA_SOURCE`, `FOOTBALL_DATA_TOKEN` e `API_FOOTBALL_KEY`).
 
+Login com Google e banco Postgres são opcionais (`DATABASE_URL`, `GOOGLE_CLIENT_ID`,
+`SESSION_SECRET` na API e `VITE_GOOGLE_CLIENT_ID` no front): sem eles, os palpites ficam na
+memória e são feitos com nome e e-mail. Passo a passo em [docs/LOGIN.md](docs/LOGIN.md).
+
 ### Scripts
 
 | Comando | O que faz |
@@ -287,7 +291,7 @@ Os outros valores padrão já funcionam localmente. Para alterá-los, copie os e
 | `pnpm build` | Build de produção dos dois apps |
 | `pnpm lint` | ESLint (front) e type-check (API) |
 | `pnpm --filter @footstats/api link-teams` | Gera de novo a ligação de times entre as APIs (próxima temporada) |
-| `pnpm --filter @footstats/api test` | 61 testes da API (Vitest): rotas, conversão das duas APIs, comparação de nomes, cache, pausa e reserva |
+| `pnpm --filter @footstats/api test` | Testes da API (Vitest): rotas, login e dono dos palpites, banco (memória e Postgres), conversão das duas APIs, cache, pausa e reserva |
 
 ### Estrutura
 

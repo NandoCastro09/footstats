@@ -156,6 +156,10 @@ Variáveis de ambiente: `NODE_VERSION` = `22`, `CORS_ORIGIN` = `http://localhost
 
 ---
 
+## Login com Google e banco de dados
+
+Opcional. O passo a passo está em [LOGIN.md](LOGIN.md).
+
 ## Problemas comuns
 
 | Sintoma | Causa provável | Como resolver |

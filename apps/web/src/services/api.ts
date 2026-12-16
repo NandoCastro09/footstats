@@ -12,7 +12,10 @@ import type {
   Scorer,
   Standing,
   Team,
+  User,
 } from "../types";
+import type { AccountPredictionInput } from "../types";
+import { expireSession, getSessionToken } from "../auth/session";
 import { demoHeaders } from "./demoSettings";
 import { send, TransportError, type TransportRequest, type TransportResponse } from "./transport";
 
@@ -63,6 +66,8 @@ async function request<T>(path: string, init: RequestOptions = {}, unwrap = true
     ...demoHeaders(),
   };
   if (init.body) headers["Content-Type"] = "application/json";
+  const token = getSessionToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
 
   let response: TransportResponse;
   try {
@@ -90,6 +95,12 @@ async function request<T>(path: string, init: RequestOptions = {}, unwrap = true
 
   if (response.status < 200 || response.status >= 300) {
     // A nossa API sempre responde erro como { error, message, details }.
+    // Token vencido ou inválido: sai da conta para o site pedir login de novo.
+    // Leituras (GET) tentam de novo como visitante, para a tela não mostrar erro por isso.
+    if (response.status === 401 && token) {
+      expireSession();
+      if ((init.method ?? "GET") === "GET") return request<T>(path, init, unwrap);
+    }
     if (isApiErrorBody(body)) {
       throw new ApiError(response.status, body.error, body.message, body.details);
     }
@@ -159,14 +170,22 @@ export const api = {
   teams: {
     get: (id: string) => request<Team>(`/api/teams/${encodeURIComponent(id)}`),
   },
+  auth: {
+    google: (credential: string) =>
+      request<{ token: string; user: User }>("/api/auth/google", {
+        method: "POST",
+        body: JSON.stringify({ credential }),
+      }),
+    me: () => request<User>("/api/auth/me"),
+  },
   predictions: {
     list: () => request<Prediction[]>("/api/predictions"),
-    create: (input: PredictionInput) =>
+    create: (input: PredictionInput | AccountPredictionInput) =>
       request<Prediction>("/api/predictions", {
         method: "POST",
         body: JSON.stringify(input),
       }),
-    update: (id: string, input: PredictionUpdateInput) =>
+    update: (id: string, input: PredictionUpdateInput | AccountPredictionInput) =>
       request<Prediction>(`/api/predictions/${encodeURIComponent(id)}`, {
         method: "PUT",
         body: JSON.stringify(input),

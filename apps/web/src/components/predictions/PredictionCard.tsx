@@ -93,7 +93,8 @@ export default function PredictionCard({
 
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2">
         <p className="min-w-0 text-xs text-muted">
-          <span className="font-semibold text-ink-2">{prediction.name}</span> · {prediction.emailMasked}
+          <span className="font-semibold text-ink-2">{prediction.name}</span>
+          {prediction.mine && <span className="font-semibold text-lime"> (você)</span>} · {prediction.emailMasked}
           <span className="block">
             {edited ? "Editado em " : "Enviado em "}
             <time dateTime={edited ? prediction.updatedAt : prediction.createdAt}>
@@ -101,24 +102,27 @@ export default function PredictionCard({
             </time>
           </span>
         </p>
-        <div className="flex gap-1">
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => onEdit(prediction)}
-            icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
-          >
-            Editar<span className="sr-only"> palpite de {prediction.name}</span>
-          </Button>
-          <Button
-            size="sm"
-            variant="dangerGhost"
-            onClick={() => onDelete(prediction)}
-            icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
-          >
-            Excluir<span className="sr-only"> palpite de {prediction.name}</span>
-          </Button>
-        </div>
+        {/* Palpite feito com conta só pode ser alterado pela mesma conta (a API também confere). */}
+        {(!prediction.fromAccount || prediction.mine) && (
+          <div className="flex gap-1">
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => onEdit(prediction)}
+              icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
+            >
+              Editar<span className="sr-only"> palpite de {prediction.name}</span>
+            </Button>
+            <Button
+              size="sm"
+              variant="dangerGhost"
+              onClick={() => onDelete(prediction)}
+              icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
+            >
+              Excluir<span className="sr-only"> palpite de {prediction.name}</span>
+            </Button>
+          </div>
+        )}
       </div>
     </article>
   );

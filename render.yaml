@@ -25,3 +25,12 @@ services:
       # Opcional: chave da API-Football (fotos, número da camisa e técnicos).
       - key: API_FOOTBALL_KEY
         sync: false
+      # Postgres de contas e palpites (ex.: Neon). Sem ele, os dados ficam na memória.
+      - key: DATABASE_URL
+        sync: false
+      # Login com Google (docs/LOGIN.md). O mesmo ID vai em VITE_GOOGLE_CLIENT_ID na Vercel.
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      # O Render gera um valor aleatório ao criar o serviço.
+      - key: SESSION_SECRET
+        generateValue: true

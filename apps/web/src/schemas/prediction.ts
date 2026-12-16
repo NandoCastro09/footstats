@@ -36,6 +36,9 @@ export const predictionSchema = z.object({
 // Na edição o e-mail fica travado (o front só conhece a versão mascarada) e não é enviado.
 export const predictionEditSchema = predictionSchema.extend({ email: z.string() });
 
+// Com conta Google, nome e e-mail vêm da conta: os campos nem aparecem e não são validados.
+export const accountPredictionSchema = predictionSchema.extend({ name: z.string(), email: z.string() });
+
 export type PredictionFormValues = z.infer<typeof predictionSchema>;
 
 export const COMMENT_MAX = 280;

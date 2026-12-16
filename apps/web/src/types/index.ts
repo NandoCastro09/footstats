@@ -180,6 +180,18 @@ export interface Prediction {
   createdAt: string;
   updatedAt: string;
   match: Match;
+  /** Feito com conta Google (APIs antigas não mandam este campo). */
+  fromAccount?: boolean;
+  /** Feito pela conta logada: só nesse caso dá para editar ou excluir um palpite com conta. */
+  mine?: boolean;
+}
+
+/** Conta logada, como a API devolve. */
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  pictureUrl: string | null;
 }
 
 export interface DataSourceInfo {
@@ -196,6 +208,9 @@ export type PredictionInput = Pick<
 
 /** Na edição o e-mail não é enviado: a API mantém o que já está salvo. */
 export type PredictionUpdateInput = Omit<PredictionInput, "email"> & { email?: string };
+
+/** Com conta, nome e e-mail vêm do Google e não são enviados. */
+export type AccountPredictionInput = Omit<PredictionInput, "name" | "email">;
 
 export interface ApiErrorBody {
   error: string;

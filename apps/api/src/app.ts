@@ -14,10 +14,16 @@ import {
   type PredictionsService,
 } from "./modules/predictions/predictions.service.js";
 import { createDataSource, type DataSource } from "./sources/index.js";
+import { createStore, type Store } from "./store/index.js";
+import { authRoutes } from "./modules/auth/auth.routes.js";
+import { registerAuth } from "./plugins/auth.js";
+import { createGoogleVerifier, type GoogleVerifier } from "./auth/google.js";
+import { createSessionSigner } from "./auth/session.js";
 
 declare module "fastify" {
   interface FastifyInstance {
     dataSource: DataSource;
+    store: Store;
     predictions: PredictionsService;
   }
 }
@@ -47,18 +53,36 @@ interface CreateAppOptions {
   env?: Env;
   logger?: FastifyServerOptions["logger"];
   dataSource?: DataSource;
+  /** Para testes: outro banco (ex.: pg-mem) no lugar do DATABASE_URL. */
+  store?: Store;
+  /** Para testes: confere o token do Google sem chamar o Google. */
+  verifyGoogle?: GoogleVerifier;
 }
 
 export async function createApp({
   env = loadEnv(),
   logger = true,
   dataSource,
+  store,
+  verifyGoogle,
 }: CreateAppOptions = {}) {
   const app = Fastify({ logger });
 
   const source = dataSource ?? createDataSource(env, app.log);
+  const storage = store ?? (await createStore(env.DATABASE_URL));
   app.decorate("dataSource", source);
-  app.decorate("predictions", createPredictionsService(source));
+  app.decorate("store", storage);
+  app.decorate(
+    "predictions",
+    createPredictionsService(source, storage.predictions, { seed: storage.kind === "memory" })
+  );
+  app.addHook("onClose", () => storage.close());
+
+  if (storage.kind === "memory") {
+    app.log.warn("DATABASE_URL não definido: contas e palpites ficam na memória e somem ao reiniciar.");
+  }
+  const googleVerifier =
+    verifyGoogle ?? (env.GOOGLE_CLIENT_ID ? createGoogleVerifier(env.GOOGLE_CLIENT_ID) : null);
 
   const isAllowedOrigin = createOriginMatcher(env.CORS_ORIGIN);
   await app.register(cors, {
@@ -67,6 +91,7 @@ export async function createApp({
   });
 
   registerErrorHandler(app);
+  registerAuth(app, { verifyGoogle: googleVerifier, sessions: createSessionSigner(env.SESSION_SECRET) });
   registerSimulation(app);
 
   app.get("/health", async () => ({
@@ -74,6 +99,8 @@ export async function createApp({
     uptime: Math.round(process.uptime()),
     timestamp: new Date().toISOString(),
     dataSource: app.dataSource.info(),
+    storage: app.store.kind,
+    login: app.auth.verifyGoogle !== null,
   }));
 
   await app.register(
@@ -84,6 +111,7 @@ export async function createApp({
       await api.register(teamsRoutes);
       await api.register(scorersRoutes);
       await api.register(predictionsRoutes);
+      await api.register(authRoutes);
     },
     { prefix: "/api" }
   );

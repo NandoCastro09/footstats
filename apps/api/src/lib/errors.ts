@@ -37,3 +37,11 @@ export const validationError = (details: Record<string, string>) =>
 
 export const conflict = (message: string, details?: Record<string, string>) =>
   new AppError(409, "CONFLICT", message, details);
+
+export const unauthorized = (message = "Faça login para continuar.") =>
+  new AppError(401, "UNAUTHORIZED", message);
+
+export const forbidden = (message: string) => new AppError(403, "FORBIDDEN", message);
+
+export const serviceUnavailable = (message: string) =>
+  new AppError(503, "SERVICE_UNAVAILABLE", message);

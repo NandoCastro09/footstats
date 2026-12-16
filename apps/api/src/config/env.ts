@@ -18,6 +18,32 @@ const envSchema = z.object({
     .trim()
     .optional()
     .transform((value) => value || undefined),
+  // Postgres onde ficam contas e palpites. Sem ele, tudo fica na memória e some ao reiniciar.
+  DATABASE_URL: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => value || undefined),
+  // ID do cliente OAuth do Google (termina em .apps.googleusercontent.com). Sem ele, o login fica desligado.
+  GOOGLE_CLIENT_ID: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => value || undefined),
+  // Segredo que assina as sessões. Em produção, um texto aleatório longo (32+ caracteres).
+  SESSION_SECRET: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => value || undefined),
+}).superRefine((env, ctx) => {
+  if (env.NODE_ENV === "production" && env.GOOGLE_CLIENT_ID && (env.SESSION_SECRET?.length ?? 0) < 32) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["SESSION_SECRET"],
+      message: "obrigatório em produção quando o login está ligado (32+ caracteres)",
+    });
+  }
 });
 
 export type Env = z.infer<typeof envSchema>;

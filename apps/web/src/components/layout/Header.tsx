@@ -3,6 +3,7 @@ import Logo from "../Logo";
 import { cn } from "../../lib/cn";
 import LeagueSelect from "./LeagueSelect";
 import { navLinks } from "./navLinks";
+import AccountMenu from "../../auth/AccountMenu";
 
 function navLinkClass({ isActive }: { isActive: boolean }) {
   return cn(
@@ -38,7 +39,10 @@ export default function Header() {
           </ul>
         </nav>
 
-        <LeagueSelect className="ml-auto min-w-0 max-w-sm flex-1 lg:flex-none" />
+        <div className="ml-auto flex w-full min-w-0 items-center justify-end gap-3 sm:w-auto sm:flex-1 lg:flex-none">
+          <LeagueSelect className="min-w-0 max-w-sm flex-1 lg:w-72 lg:flex-none" />
+          <AccountMenu className="shrink-0" />
+        </div>
       </div>
     </header>
   );

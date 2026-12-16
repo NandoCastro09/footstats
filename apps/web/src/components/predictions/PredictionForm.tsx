@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { AlertCircle, AlertTriangle, ArrowRight, Eraser, Minus, Plus, RefreshCw, Save, X } from "lucide-react";
+import { AlertCircle, AlertTriangle, ArrowRight, Eraser, Minus, Plus, RefreshCw, Save, UserRound, X } from "lucide-react";
 import Button from "../Button";
 import Input from "../Input";
 import Select from "../Select";
@@ -13,7 +13,10 @@ import { useToast } from "../toast/toastContext";
 import { useCreatePrediction, useMatches, useUpdatePrediction } from "../../hooks/useApi";
 import { formatKickoff } from "../../lib/format";
 import { useLeague } from "../../league/leagueContext";
+import { useAuth } from "../../auth/authContext";
+import GoogleSignInButton from "../../auth/GoogleSignInButton";
 import {
+  accountPredictionSchema,
   COMMENT_MAX,
   predictionFields,
   predictionEditSchema,
@@ -21,7 +24,7 @@ import {
   type PredictionFormValues,
 } from "../../schemas/prediction";
 import { ApiError } from "../../services/api";
-import type { Match, Prediction } from "../../types";
+import type { Match, Prediction, User } from "../../types";
 
 interface PredictionFormProps {
   editing: Prediction | null;
@@ -52,7 +55,27 @@ function isField(key: string): key is keyof PredictionFormValues {
   return (predictionFields as readonly string[]).includes(key);
 }
 
-export default function PredictionForm({ editing, onDone }: PredictionFormProps) {
+// Com conta, o formulário é outro (sem nome e e-mail). A key recria o formulário ao entrar ou sair.
+export default function PredictionForm(props: PredictionFormProps) {
+  const { status, user } = useAuth();
+  // Palpite antigo, sem conta, continua sendo editado com nome e e-mail, como antes.
+  const account = status === "signed-in" && user && (!props.editing || props.editing.fromAccount) ? user : null;
+  return (
+    <PredictionFormFields
+      key={account ? `conta-${account.id}` : "visitante"}
+      {...props}
+      account={account}
+      offerSignIn={status === "anonymous" && !props.editing}
+    />
+  );
+}
+
+interface PredictionFormFieldsProps extends PredictionFormProps {
+  account: User | null;
+  offerSignIn: boolean;
+}
+
+function PredictionFormFields({ editing, onDone, account, offerSignIn }: PredictionFormFieldsProps) {
   const toast = useToast();
   const createMutation = useCreatePrediction();
   const updateMutation = useUpdatePrediction();
@@ -74,14 +97,14 @@ export default function PredictionForm({ editing, onDone }: PredictionFormProps)
     control,
     formState: { errors, isSubmitting, isSubmitted },
   } = useForm<PredictionFormValues>({
-    resolver: zodResolver(editing ? predictionEditSchema : predictionSchema),
+    resolver: zodResolver(account ? accountPredictionSchema : editing ? predictionEditSchema : predictionSchema),
     defaultValues: editing ? toFormValues(editing) : emptyValues,
     mode: "onTouched",
   });
 
   useEffect(() => {
-    if (editing) setFocus("name");
-  }, [editing, setFocus]);
+    if (editing) setFocus(account ? "matchId" : "name");
+  }, [editing, account, setFocus]);
 
   const pending = isSubmitting || createMutation.isPending || updateMutation.isPending;
   const selectedMatchId = useWatch({ control, name: "matchId" });
@@ -148,14 +171,17 @@ export default function PredictionForm({ editing, onDone }: PredictionFormProps)
 
   async function onSubmit(values: PredictionFormValues) {
     setFormError(null);
+    const who = account ? account.name.split(" ")[0] : values.name;
+    // Com conta, nome e e-mail ficam de fora: a API usa os da conta Google.
+    const { name, email, ...score } = values;
     try {
       if (editing) {
         // Sem o e-mail: a API mantém o que já está salvo.
-        await updateMutation.mutateAsync({ id: editing.id, input: { ...values, email: undefined } });
-        toast.success("Palpite atualizado", `${values.name}, seu palpite foi salvo.`);
+        await updateMutation.mutateAsync({ id: editing.id, input: account ? score : { ...score, name } });
+        toast.success("Palpite atualizado", `${who}, seu palpite foi salvo.`);
       } else {
-        await createMutation.mutateAsync(values);
-        toast.success("Palpite enviado!", `Boa sorte, ${values.name}!`);
+        await createMutation.mutateAsync(account ? score : { ...score, name, email });
+        toast.success("Palpite enviado!", `Boa sorte, ${who}!`);
       }
       reset(emptyValues);
       onDone();
@@ -192,35 +218,52 @@ export default function PredictionForm({ editing, onDone }: PredictionFormProps)
         </div>
       )}
 
-      <div className="grid gap-x-4 sm:grid-cols-2">
-        <Input
-          label="Nome"
-          required
-          autoComplete="name"
-          maxLength={60}
-          error={errors.name?.message}
-          {...register("name")}
-        />
-        {editing ? (
+      {offerSignIn && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-line bg-bg p-3 text-sm text-ink-2">
+          <p>Entre com o Google para palpitar com a sua conta, sem digitar nome e e-mail.</p>
+          <GoogleSignInButton text="continue_with" />
+        </div>
+      )}
+
+      {account ? (
+        <div className="flex items-center gap-3 rounded-[10px] border border-line bg-bg p-3 text-sm">
+          <UserRound className="h-5 w-5 shrink-0 text-lime" aria-hidden="true" />
+          <p className="min-w-0 text-ink-2">
+            Palpitando como <span className="font-semibold text-ink">{account.name}</span>
+            <span className="block truncate text-muted">{account.email}</span>
+          </p>
+        </div>
+      ) : (
+        <div className="grid gap-x-4 sm:grid-cols-2">
           <Input
-            label="E-mail"
-            value={editing.emailMasked}
-            disabled
-            readOnly
-            title="O e-mail não muda na edição."
-          />
-        ) : (
-          <Input
-            label="E-mail"
-            type="email"
+            label="Nome"
             required
-            autoComplete="email"
-            inputMode="email"
-            error={errors.email?.message}
-            {...register("email")}
+            autoComplete="name"
+            maxLength={60}
+            error={errors.name?.message}
+            {...register("name")}
           />
-        )}
-      </div>
+          {editing ? (
+            <Input
+              label="E-mail"
+              value={editing.emailMasked}
+              disabled
+              readOnly
+              title="O e-mail não muda na edição."
+            />
+          ) : (
+            <Input
+              label="E-mail"
+              type="email"
+              required
+              autoComplete="email"
+              inputMode="email"
+              error={errors.email?.message}
+              {...register("email")}
+            />
+          )}
+        </div>
+      )}
 
       <Select
         label="Partida"

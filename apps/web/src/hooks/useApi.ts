@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type MatchFilters, type ScorerFilters } from "../services/api";
-import type { PredictionInput, PredictionUpdateInput } from "../types";
+import type { AccountPredictionInput, PredictionInput, PredictionUpdateInput } from "../types";
 
 // Chaves do cache do React Query: mesma chave = mesmo dado em cache.
 export const queryKeys = {
@@ -84,7 +84,7 @@ export function usePredictions() {
 export function useCreatePrediction() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: PredictionInput) => api.predictions.create(input),
+    mutationFn: (input: PredictionInput | AccountPredictionInput) => api.predictions.create(input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.predictions }),
   });
 }
@@ -92,7 +92,7 @@ export function useCreatePrediction() {
 export function useUpdatePrediction() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, input }: { id: string; input: PredictionUpdateInput }) =>
+    mutationFn: ({ id, input }: { id: string; input: PredictionUpdateInput | AccountPredictionInput }) =>
       api.predictions.update(id, input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.predictions }),
   });
