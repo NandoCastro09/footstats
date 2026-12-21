@@ -28,7 +28,7 @@ export default function Header() {
         </Link>
 
         <nav aria-label="Principal" className="hidden self-stretch lg:block">
-          <ul className="flex h-full gap-7">
+          <ul className="flex h-full gap-5">
             {navLinks.map((link) => (
               <li key={link.to} className="h-full">
                 <NavLink to={link.to} end={link.end} className={navLinkClass}>
@@ -40,7 +40,7 @@ export default function Header() {
         </nav>
 
         <div className="ml-auto flex w-full min-w-0 items-center justify-end gap-3 sm:w-auto sm:flex-1 lg:flex-none">
-          <LeagueSelect className="min-w-0 max-w-sm flex-1 lg:w-72 lg:flex-none" />
+          <LeagueSelect className="min-w-0 max-w-sm flex-1 lg:flex-none" />
           <AccountMenu className="shrink-0" />
         </div>
       </div>

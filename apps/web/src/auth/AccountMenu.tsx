@@ -26,19 +26,19 @@ export default function AccountMenu({ className }: { className?: string }) {
           width={32}
           height={32}
           referrerPolicy="no-referrer"
+          title={`${user.name} · ${user.email}`}
           className="h-8 w-8 rounded-full"
         />
       ) : (
         <span
           aria-hidden="true"
+          title={`${user.name} · ${user.email}`}
           className="flex h-8 w-8 items-center justify-center rounded-full bg-lime font-bold text-ink-inverse"
         >
           {firstName.charAt(0).toUpperCase()}
         </span>
       )}
-      <span className="hidden max-w-[8rem] truncate text-sm font-semibold text-ink xl:inline" title={user.email}>
-        {firstName}
-      </span>
+
       <Button
         variant="ghost"
         size="sm"

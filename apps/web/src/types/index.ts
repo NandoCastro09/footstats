@@ -184,6 +184,8 @@ export interface Prediction {
   fromAccount?: boolean;
   /** Feito pela conta logada: só nesse caso dá para editar ou excluir um palpite com conta. */
   mine?: boolean;
+  /** Pontos no bolão (3 placar exato, 1 resultado, 0 erro); null enquanto o jogo não terminou. */
+  points?: number | null;
 }
 
 /** Conta logada, como a API devolve. */
@@ -216,4 +218,45 @@ export interface ApiErrorBody {
   error: string;
   message: string;
   details?: Record<string, string>;
+}
+
+/** Um bolão de que a pessoa participa. */
+export interface GroupSummary {
+  id: string;
+  name: string;
+  inviteCode: string;
+  /** Código do campeonato (ex.: BSA). */
+  competition: string;
+  memberCount: number;
+  isOwner: boolean;
+  createdAt: string;
+}
+
+export interface RankingEntry {
+  position: number;
+  userId: string;
+  name: string;
+  pictureUrl: string | null;
+  points: number;
+  exact: number;
+  outcome: number;
+  scored: number;
+  isMe: boolean;
+}
+
+export interface GroupDetail extends GroupSummary {
+  ranking: RankingEntry[];
+}
+
+/** O que o link de convite mostra antes de entrar. */
+export interface GroupInvite {
+  name: string;
+  competition: string;
+  memberCount: number;
+  alreadyMember: boolean;
+}
+
+export interface GroupInput {
+  name: string;
+  competition: string;
 }

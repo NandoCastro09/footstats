@@ -16,6 +16,8 @@ import {
 import { createDataSource, type DataSource } from "./sources/index.js";
 import { createStore, type Store } from "./store/index.js";
 import { authRoutes } from "./modules/auth/auth.routes.js";
+import { groupsRoutes } from "./modules/groups/groups.routes.js";
+import { createGroupsService, type GroupsService } from "./modules/groups/groups.service.js";
 import { registerAuth } from "./plugins/auth.js";
 import { createGoogleVerifier, type GoogleVerifier } from "./auth/google.js";
 import { createSessionSigner } from "./auth/session.js";
@@ -25,6 +27,7 @@ declare module "fastify" {
     dataSource: DataSource;
     store: Store;
     predictions: PredictionsService;
+    groups: GroupsService;
   }
 }
 
@@ -76,6 +79,7 @@ export async function createApp({
     "predictions",
     createPredictionsService(source, storage.predictions, { seed: storage.kind === "memory" })
   );
+  app.decorate("groups", createGroupsService(source, storage.groups, storage.predictions));
   app.addHook("onClose", () => storage.close());
 
   if (storage.kind === "memory") {
@@ -112,6 +116,7 @@ export async function createApp({
       await api.register(scorersRoutes);
       await api.register(predictionsRoutes);
       await api.register(authRoutes);
+      await api.register(groupsRoutes);
     },
     { prefix: "/api" }
   );

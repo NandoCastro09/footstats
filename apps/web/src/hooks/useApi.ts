@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type MatchFilters, type ScorerFilters } from "../services/api";
-import type { AccountPredictionInput, PredictionInput, PredictionUpdateInput } from "../types";
+import type { AccountPredictionInput, GroupInput, PredictionInput, PredictionUpdateInput } from "../types";
 
 // Chaves do cache do React Query: mesma chave = mesmo dado em cache.
 export const queryKeys = {
@@ -13,6 +13,9 @@ export const queryKeys = {
   team: (id: string) => ["teams", id] as const,
   scorers: (filters: ScorerFilters) => ["scorers", filters] as const,
   predictions: ["predictions"] as const,
+  groups: ["groups"] as const,
+  group: (id: string) => ["groups", "detail", id] as const,
+  invite: (code: string) => ["groups", "invite", code] as const,
 };
 
 export function useMatches(filters: MatchFilters = {}) {
@@ -103,5 +106,50 @@ export function useDeletePrediction() {
   return useMutation({
     mutationFn: (id: string) => api.predictions.remove(id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.predictions }),
+  });
+}
+
+// Bolões. Todos exigem conta, menos a prévia do convite: `enabled` evita pedir sem login.
+export function useGroups(enabled: boolean) {
+  return useQuery({ queryKey: queryKeys.groups, queryFn: api.groups.list, enabled });
+}
+
+export function useGroup(id: string, enabled: boolean) {
+  return useQuery({ queryKey: queryKeys.group(id), queryFn: () => api.groups.get(id), enabled });
+}
+
+export function useGroupInvite(code: string) {
+  return useQuery({ queryKey: queryKeys.invite(code), queryFn: () => api.groups.invite(code), retry: false });
+}
+
+export function useCreateGroup() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: GroupInput) => api.groups.create(input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.groups }),
+  });
+}
+
+export function useJoinGroup() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (code: string) => api.groups.join(code),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.groups }),
+  });
+}
+
+export function useLeaveGroup() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.groups.leave(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.groups }),
+  });
+}
+
+export function useDeleteGroup() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.groups.remove(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.groups }),
   });
 }

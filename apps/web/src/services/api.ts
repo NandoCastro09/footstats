@@ -14,7 +14,7 @@ import type {
   Team,
   User,
 } from "../types";
-import type { AccountPredictionInput } from "../types";
+import type { AccountPredictionInput, GroupDetail, GroupInput, GroupInvite, GroupSummary } from "../types";
 import { expireSession, getSessionToken } from "../auth/session";
 import { demoHeaders } from "./demoSettings";
 import { send, TransportError, type TransportRequest, type TransportResponse } from "./transport";
@@ -177,6 +177,19 @@ export const api = {
         body: JSON.stringify({ credential }),
       }),
     me: () => request<User>("/api/auth/me"),
+  },
+  groups: {
+    list: () => request<GroupSummary[]>("/api/groups"),
+    get: (id: string) => request<GroupDetail>(`/api/groups/${encodeURIComponent(id)}`),
+    create: (input: GroupInput) =>
+      request<GroupDetail>("/api/groups", { method: "POST", body: JSON.stringify(input) }),
+    invite: (code: string) => request<GroupInvite>(`/api/groups/invite/${encodeURIComponent(code)}`),
+    join: (code: string) =>
+      request<GroupDetail>(`/api/groups/invite/${encodeURIComponent(code)}/join`, { method: "POST" }),
+    leave: (id: string) =>
+      request<void>(`/api/groups/${encodeURIComponent(id)}/members/me`, { method: "DELETE" }, false),
+    remove: (id: string) =>
+      request<void>(`/api/groups/${encodeURIComponent(id)}`, { method: "DELETE" }, false),
   },
   predictions: {
     list: () => request<Prediction[]>("/api/predictions"),

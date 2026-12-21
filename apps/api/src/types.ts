@@ -197,6 +197,8 @@ export interface Prediction extends Omit<PredictionRecord, "email" | "userId"> {
   fromAccount: boolean;
   /** true quando quem fez a requisição é o dono do palpite. */
   mine: boolean;
+  /** Pontos no bolão (3 placar exato, 1 resultado, 0 erro), ou null se o jogo não terminou. */
+  points: number | null;
 }
 
 export interface UserRecord {
@@ -214,4 +216,53 @@ export interface PublicUser {
   email: string;
   name: string;
   pictureUrl: string | null;
+}
+
+/** Um bolão: grupo de amigos que disputam um campeonato. */
+export interface GroupRecord {
+  id: string;
+  name: string;
+  /** Código do link de convite. */
+  inviteCode: string;
+  ownerId: string;
+  /** Campeonato do bolão (ex.: BSA): só os palpites dele contam no ranking. */
+  competition: string;
+  createdAt: string;
+}
+
+export interface GroupSummary {
+  id: string;
+  name: string;
+  inviteCode: string;
+  competition: string;
+  memberCount: number;
+  isOwner: boolean;
+  createdAt: string;
+}
+
+export interface RankingEntry {
+  position: number;
+  userId: string;
+  name: string;
+  pictureUrl: string | null;
+  points: number;
+  /** Quantos placares exatos (3 pontos). */
+  exact: number;
+  /** Quantos acertos só de resultado (1 ponto). */
+  outcome: number;
+  /** Palpites em jogos que já terminaram. */
+  scored: number;
+  isMe: boolean;
+}
+
+export interface GroupDetail extends GroupSummary {
+  ranking: RankingEntry[];
+}
+
+/** O que alguém vê no link de convite, antes de entrar. */
+export interface GroupInvite {
+  name: string;
+  competition: string;
+  memberCount: number;
+  alreadyMember: boolean;
 }

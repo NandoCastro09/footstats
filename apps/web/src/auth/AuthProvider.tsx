@@ -17,11 +17,12 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     !enabled ? "disabled" : getSessionToken() ? "loading" : "anonymous"
   );
 
-  // A lista de palpites muda com a conta (quais são "meus"), então recarrega ao entrar e sair.
-  const refreshPredictions = useCallback(
-    () => queryClient.invalidateQueries({ queryKey: queryKeys.predictions }),
-    [queryClient]
-  );
+  // Palpites ("meus") e bolões mudam com a conta: ao entrar e sair, busca de novo
+  // e apaga os bolões da conta anterior do cache.
+  const refreshPredictions = useCallback(() => {
+    queryClient.removeQueries({ queryKey: queryKeys.groups });
+    return queryClient.invalidateQueries({ queryKey: queryKeys.predictions });
+  }, [queryClient]);
 
   // Ao abrir o site com um token salvo, confere com a API se ele ainda vale.
   useEffect(() => {

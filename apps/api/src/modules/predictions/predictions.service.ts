@@ -5,6 +5,7 @@ import type { PredictionsStore } from "../../store/types.js";
 import { predictionsSeed } from "../../data/predictions.js";
 import { DEFAULT_COMPETITION } from "../../data/competitions.js";
 import { maskEmail } from "../../lib/email.js";
+import { scorePrediction } from "../../lib/scoring.js";
 import { conflict, forbidden, notFound, validationError } from "../../lib/errors.js";
 import type { PredictionInput, PredictionUpdateInput } from "./predictions.schemas.js";
 
@@ -53,6 +54,7 @@ export function createPredictionsService(
       match,
       fromAccount: userId !== null,
       mine: userId !== null && viewer?.id === userId,
+      points: scorePrediction(record, match),
     };
   }
 

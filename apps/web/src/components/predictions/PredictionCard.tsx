@@ -38,7 +38,14 @@ export default function PredictionCard({
   const edited = prediction.updatedAt !== prediction.createdAt;
   const { competitions } = useLeague();
   const leagueName = competitions.find((c) => c.code === match.competition)?.name;
-  const outcome = outcomeChip[outcomeOf(prediction)];
+  const result = outcomeOf(prediction);
+  // Pontos do bolão: 3 cravou, 1 vencedor, 0 errou (iguais à regra da API).
+  const points = { exact: 3, winner: 1, wrong: 0, pending: null }[result];
+  const chip = outcomeChip[result];
+  const outcome = {
+    ...chip,
+    label: points === null ? chip.label : `${chip.label} · +${points} ${points === 1 ? "pt" : "pts"}`,
+  };
   const finished = match.status === "finished" && match.homeScore !== null && match.awayScore !== null;
 
   return (

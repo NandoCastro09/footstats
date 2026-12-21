@@ -65,3 +65,19 @@ aparecer `"storage":"postgres"`.
    Palpites antigos, feitos só com nome e e-mail, continuam como antes.
 
 O app desktop não tem login nesta fase: ele segue funcionando com nome e e-mail.
+
+## Bolões (fase 2)
+
+Precisam de login: sem conta, a página Bolões mostra o botão do Google.
+
+1. Em **Bolões**, a pessoa cria um bolão com nome e campeonato e recebe um link de convite
+   (`/convite/<código>`, 8 letras e números sem os que confundem, como 0/O e 1/I).
+2. Quem abre o link vê o nome do bolão, entra com o Google e clica em **Entrar no bolão**.
+   Máximo de 50 participantes por bolão.
+3. **Pontos:** placar exato vale 3, acertar só o vencedor ou o empate vale 1, errar vale 0
+   (`apps/api/src/lib/scoring.ts`). Um palpite vale para todos os bolões da pessoa.
+4. **Ranking:** soma os pontos dos palpites feitos com conta nos jogos já encerrados do
+   campeonato do bolão. Empate em pontos é desfeito pelo número de placares exatos.
+5. Quem criou o bolão pode excluí-lo (os palpites continuam salvos); os outros podem sair.
+
+As tabelas `user_groups` e `group_members` são criadas sozinhas quando a API sobe.

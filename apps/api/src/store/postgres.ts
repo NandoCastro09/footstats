@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Pool, QueryResultRow } from "pg";
-import type { PredictionRecord, UserRecord } from "../types.js";
-import type { Store } from "./types.js";
+import type { GroupRecord, PredictionRecord, UserRecord } from "../types.js";
+import type { GroupWithCount, Store } from "./types.js";
 
 // Cria as tabelas se ainda não existirem. Roda toda vez que a API sobe; é seguro repetir.
 // Para mudar uma tabela no futuro, acrescente um novo comando no fim desta lista.
@@ -28,6 +28,22 @@ const MIGRATIONS = [
   )`,
   `CREATE INDEX IF NOT EXISTS predictions_match_idx ON predictions (match_id)`,
   `CREATE INDEX IF NOT EXISTS predictions_user_idx ON predictions (user_id)`,
+  // Fase 2: bolões. "groups" é palavra reservada no SQL, por isso user_groups.
+  `CREATE TABLE IF NOT EXISTS user_groups (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    invite_code TEXT NOT NULL UNIQUE,
+    owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    competition TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS group_members (
+    group_id TEXT NOT NULL REFERENCES user_groups(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    joined_at TIMESTAMPTZ NOT NULL,
+    PRIMARY KEY (group_id, user_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS group_members_user_idx ON group_members (user_id)`,
 ];
 
 export async function migrate(pool: Pool) {
@@ -62,6 +78,27 @@ function toUser(row: QueryResultRow): UserRecord {
   };
 }
 
+function toGroup(row: QueryResultRow): GroupWithCount {
+  const group: GroupRecord = {
+    id: row.id,
+    name: row.name,
+    inviteCode: row.invite_code,
+    ownerId: row.owner_id,
+    competition: row.competition,
+    createdAt: iso(row.created_at),
+  };
+  return { ...group, memberCount: Number(row.member_count ?? 0) };
+}
+
+// Bolão com o número de membros, numa consulta só.
+const groupQuery = (where: string, order = "") => `
+  SELECT g.id, g.name, g.invite_code, g.owner_id, g.competition, g.created_at,
+         count(m.user_id) AS member_count
+  FROM user_groups g LEFT JOIN group_members m ON m.group_id = g.id
+  WHERE ${where}
+  GROUP BY g.id, g.name, g.invite_code, g.owner_id, g.competition, g.created_at
+  ${order}`;
+
 export function createPostgresStore(pool: Pool): Store {
   return {
     kind: "postgres",
@@ -74,6 +111,15 @@ export function createPostgresStore(pool: Pool): Store {
               [matchId]
             )
           : await pool.query("SELECT * FROM predictions ORDER BY created_at DESC");
+        return rows.map(toPrediction);
+      },
+      async listByUsers(userIds) {
+        if (userIds.length === 0) return [];
+        const placeholders = userIds.map((_, i) => `$${i + 1}`).join(", ");
+        const { rows } = await pool.query(
+          `SELECT * FROM predictions WHERE user_id IN (${placeholders}) ORDER BY created_at DESC`,
+          userIds
+        );
         return rows.map(toPrediction);
       },
       async get(id) {
@@ -133,7 +179,87 @@ export function createPostgresStore(pool: Pool): Store {
       },
       async clear() {
         await pool.query("DELETE FROM predictions WHERE user_id IS NOT NULL");
+        await pool.query("DELETE FROM group_members");
+        await pool.query("DELETE FROM user_groups");
         await pool.query("DELETE FROM users");
+      },
+    },
+
+    groups: {
+      async create(g) {
+        const client = await pool.connect();
+        try {
+          await client.query("BEGIN");
+          await client.query(
+            `INSERT INTO user_groups (id, name, invite_code, owner_id, competition, created_at)
+             VALUES ($1, $2, $3, $4, $5, $6)`,
+            [g.id, g.name, g.inviteCode, g.ownerId, g.competition, g.createdAt]
+          );
+          await client.query(
+            "INSERT INTO group_members (group_id, user_id, joined_at) VALUES ($1, $2, $3)",
+            [g.id, g.ownerId, g.createdAt]
+          );
+          await client.query("COMMIT");
+        } catch (error) {
+          await client.query("ROLLBACK");
+          throw error;
+        } finally {
+          client.release();
+        }
+      },
+      async get(id) {
+        const { rows } = await pool.query(groupQuery("g.id = $1"), [id]);
+        return rows[0] ? toGroup(rows[0]) : null;
+      },
+      async findByInviteCode(code) {
+        const { rows } = await pool.query(groupQuery("g.invite_code = $1"), [code]);
+        return rows[0] ? toGroup(rows[0]) : null;
+      },
+      async listForUser(userId) {
+        const { rows } = await pool.query(
+          groupQuery(
+            "g.id IN (SELECT group_id FROM group_members WHERE user_id = $1)",
+            "ORDER BY g.created_at DESC"
+          ),
+          [userId]
+        );
+        return rows.map(toGroup);
+      },
+      async addMember(groupId, userId) {
+        await pool.query(
+          `INSERT INTO group_members (group_id, user_id, joined_at) VALUES ($1, $2, now())
+           ON CONFLICT (group_id, user_id) DO NOTHING`,
+          [groupId, userId]
+        );
+      },
+      async removeMember(groupId, userId) {
+        const result = await pool.query("DELETE FROM group_members WHERE group_id = $1 AND user_id = $2", [
+          groupId,
+          userId,
+        ]);
+        return (result.rowCount ?? 0) > 0;
+      },
+      async isMember(groupId, userId) {
+        const { rows } = await pool.query(
+          "SELECT 1 FROM group_members WHERE group_id = $1 AND user_id = $2",
+          [groupId, userId]
+        );
+        return rows.length > 0;
+      },
+      async members(groupId) {
+        const { rows } = await pool.query(
+          `SELECT u.* FROM group_members m JOIN users u ON u.id = m.user_id
+           WHERE m.group_id = $1 ORDER BY m.joined_at`,
+          [groupId]
+        );
+        return rows.map(toUser);
+      },
+      async remove(id) {
+        await pool.query("DELETE FROM user_groups WHERE id = $1", [id]);
+      },
+      async clear() {
+        await pool.query("DELETE FROM group_members");
+        await pool.query("DELETE FROM user_groups");
       },
     },
 

@@ -85,3 +85,67 @@ describe.each([
     expect(await store.users.findById("nao-existe")).toBeNull();
   });
 });
+
+describe.each([
+  ["memória", async () => createMemoryStore()],
+  ["postgres", postgresStore],
+])("bolões em %s", (_name, make) => {
+  let store: Store;
+  beforeEach(async () => {
+    store = await make();
+  });
+  afterAll(async () => store?.close());
+
+  const group = (ownerId: string, overrides = {}) => ({
+    id: "g1",
+    name: "Bolão da firma",
+    inviteCode: "ABCD2345",
+    ownerId,
+    competition: "BSA",
+    createdAt: "2026-12-20T10:00:00.000Z",
+    ...overrides,
+  });
+
+  it("cria com o dono como membro e acha pelo código", async () => {
+    const dono = await store.users.upsertGoogle(google);
+    await store.groups.create(group(dono.id));
+    expect(await store.groups.get("g1")).toMatchObject({ name: "Bolão da firma", memberCount: 1 });
+    expect(await store.groups.findByInviteCode("ABCD2345")).toMatchObject({ id: "g1" });
+    expect(await store.groups.findByInviteCode("ZZZZZZZZ")).toBeNull();
+    expect(await store.groups.isMember("g1", dono.id)).toBe(true);
+  });
+
+  it("entra uma vez só, lista os bolões da pessoa e os membros por ordem de entrada", async () => {
+    const dono = await store.users.upsertGoogle(google);
+    const ana = await store.users.upsertGoogle({ ...google, googleSub: "sub-ana", email: "ana@gmail.com", name: "Ana" });
+    await store.groups.create(group(dono.id));
+    await store.groups.create(group(ana.id, { id: "g2", inviteCode: "WXYZ6789", createdAt: "2026-12-21T10:00:00.000Z" }));
+    await store.groups.addMember("g1", ana.id);
+    await store.groups.addMember("g1", ana.id);
+
+    expect((await store.groups.get("g1"))?.memberCount).toBe(2);
+    expect((await store.groups.listForUser(ana.id)).map((g) => g.id)).toEqual(["g2", "g1"]);
+    expect((await store.groups.listForUser(dono.id)).map((g) => g.id)).toEqual(["g1"]);
+    expect((await store.groups.members("g1")).map((u) => u.name)).toEqual([dono.name, "Ana"]);
+  });
+
+  it("sai do bolão e apaga o bolão", async () => {
+    const dono = await store.users.upsertGoogle(google);
+    const ana = await store.users.upsertGoogle({ ...google, googleSub: "sub-ana", email: "ana@gmail.com", name: "Ana" });
+    await store.groups.create(group(dono.id));
+    await store.groups.addMember("g1", ana.id);
+    expect(await store.groups.removeMember("g1", ana.id)).toBe(true);
+    expect(await store.groups.removeMember("g1", ana.id)).toBe(false);
+    await store.groups.remove("g1");
+    expect(await store.groups.get("g1")).toBeNull();
+    expect(await store.groups.listForUser(dono.id)).toEqual([]);
+  });
+
+  it("lista os palpites só das contas pedidas", async () => {
+    const dono = await store.users.upsertGoogle(google);
+    await store.predictions.insert(record({ id: "com-conta", userId: dono.id }));
+    await store.predictions.insert(record({ id: "sem-conta", email: "x@example.com" }));
+    expect((await store.predictions.listByUsers([dono.id])).map((p) => p.id)).toEqual(["com-conta"]);
+    expect(await store.predictions.listByUsers([])).toEqual([]);
+  });
+});

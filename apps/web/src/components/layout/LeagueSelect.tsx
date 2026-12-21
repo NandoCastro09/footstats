@@ -11,11 +11,11 @@ export default function LeagueSelect({ className }: { className?: string }) {
     <div className={cn("flex items-center justify-end gap-3", className)}>
       <label
         htmlFor={id}
-        className="sr-only text-xs font-semibold uppercase tracking-[0.14em] text-muted sm:not-sr-only"
+        className="sr-only text-xs font-semibold uppercase tracking-[0.14em] text-muted sm:not-sr-only lg:sr-only xl:not-sr-only"
       >
         Liga
       </label>
-      <div className="relative w-full min-w-0 md:w-72">
+      <div className="relative w-full min-w-0 md:w-72 lg:w-60 xl:w-64">
         {competition && (
           <span
             aria-hidden="true"

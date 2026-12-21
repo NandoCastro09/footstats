@@ -1,4 +1,4 @@
-import type { PredictionRecord, UserRecord } from "../types.js";
+import type { GroupRecord, PredictionRecord, UserRecord } from "../types.js";
 
 // Onde os palpites e as contas ficam guardados. Duas implementações com o mesmo contrato:
 // - memória: sem DATABASE_URL (desenvolvimento, testes e o desktop com dados fictícios);
@@ -15,6 +15,8 @@ export interface DuplicateQuery {
 export interface PredictionsStore {
   /** Do mais novo para o mais antigo. */
   list(matchId?: string): Promise<PredictionRecord[]>;
+  /** Palpites feitos com estas contas (para o ranking dos bolões). */
+  listByUsers(userIds: string[]): Promise<PredictionRecord[]>;
   get(id: string): Promise<PredictionRecord | null>;
   insert(record: PredictionRecord): Promise<void>;
   update(record: PredictionRecord): Promise<void>;
@@ -39,9 +41,32 @@ export interface UsersStore {
   clear(): Promise<void>;
 }
 
+export interface GroupWithCount extends GroupRecord {
+  memberCount: number;
+}
+
+export interface GroupsStore {
+  /** Cria o bolão e já coloca o dono como membro. */
+  create(group: GroupRecord): Promise<void>;
+  get(id: string): Promise<GroupWithCount | null>;
+  findByInviteCode(code: string): Promise<GroupWithCount | null>;
+  /** Bolões de que a pessoa participa, do mais novo para o mais antigo. */
+  listForUser(userId: string): Promise<GroupWithCount[]>;
+  /** Não faz nada se a pessoa já for membro. */
+  addMember(groupId: string, userId: string): Promise<void>;
+  /** false quando a pessoa não era membro. */
+  removeMember(groupId: string, userId: string): Promise<boolean>;
+  isMember(groupId: string, userId: string): Promise<boolean>;
+  members(groupId: string): Promise<UserRecord[]>;
+  /** Apaga o bolão e a lista de membros (os palpites continuam). */
+  remove(id: string): Promise<void>;
+  clear(): Promise<void>;
+}
+
 export interface Store {
   kind: "memory" | "postgres";
   predictions: PredictionsStore;
   users: UsersStore;
+  groups: GroupsStore;
   close(): Promise<void>;
 }
