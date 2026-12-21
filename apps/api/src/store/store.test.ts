@@ -65,15 +65,15 @@ describe.each([
     expect(await store.predictions.remove("p1")).toBe(false);
   });
 
-  it("acha duplicado pelo e-mail ou pela conta, ignorando o próprio palpite", async () => {
+  it("acha duplicado pela conta e partida, ignorando o próprio palpite", async () => {
     const user = await store.users.upsertGoogle(google);
     await store.predictions.insert(record({ userId: user.id, email: user.email }));
-    const query = { matchId: "m1", email: "outra@example.com", userId: user.id };
+    await store.predictions.insert(record({ id: "antigo", matchId: "m2" })); // sem conta
+    const query = { matchId: "m1", userId: user.id };
     expect(await store.predictions.hasDuplicate(query)).toBe(true);
-    expect(await store.predictions.hasDuplicate({ ...query, userId: null, email: user.email })).toBe(true);
     expect(await store.predictions.hasDuplicate({ ...query, ignoreId: "p1" })).toBe(false);
     expect(await store.predictions.hasDuplicate({ ...query, matchId: "m2" })).toBe(false);
-    expect(await store.predictions.hasDuplicate({ ...query, userId: null })).toBe(false);
+    expect(await store.predictions.hasDuplicate({ ...query, userId: "outra-conta" })).toBe(false);
   });
 
   it("cria a conta no primeiro login e atualiza nos seguintes, com o mesmo id", async () => {

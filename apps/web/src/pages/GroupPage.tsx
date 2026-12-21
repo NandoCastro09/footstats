@@ -1,22 +1,29 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Check, Copy, LogOut, Target, Trash2 } from "lucide-react";
+import { ArrowLeft, Check, Copy, LogOut, Share2, Trash2 } from "lucide-react";
 import Button from "../components/Button";
 import ErrorState from "../components/ErrorState";
 import Modal from "../components/Modal";
-import PageHero, { SectionTitle } from "../components/PageHero";
+import PageHero from "../components/PageHero";
 import { TableSkeleton } from "../components/skeletons/PageSkeletons";
 import GroupSignIn from "../components/groups/GroupSignIn";
+import GroupMatches from "../components/groups/GroupMatches";
 import RankingTable from "../components/groups/RankingTable";
+import MatchTabs, { type TabItem } from "../components/match/MatchTabs";
+import { panelId, tabId } from "../components/match/tabIds";
 import { useToast } from "../components/toast/toastContext";
-import { buttonBase, buttonSizes, buttonVariants } from "../components/styles";
-import { cn } from "../lib/cn";
 import { useAuth } from "../auth/authContext";
 import { useDeleteGroup, useGroup, useLeaveGroup } from "../hooks/useApi";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { useLeague } from "../league/leagueContext";
 import { ApiError } from "../services/api";
 import type { GroupDetail } from "../types";
+
+type GroupTab = "jogos" | "ranking";
+const groupTabs: TabItem<GroupTab>[] = [
+  { id: "jogos", label: "Jogos" },
+  { id: "ranking", label: "Ranking" },
+];
 
 export default function GroupPage() {
   const { id = "" } = useParams();
@@ -66,10 +73,26 @@ function GroupView({ group }: { group: GroupDetail }) {
   const deleteMutation = useDeleteGroup();
   const [confirming, setConfirming] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [tab, setTab] = useState<GroupTab>("jogos");
 
   const competition = competitions.find((c) => c.code === group.competition);
   const inviteLink = `${window.location.origin}/convite/${group.inviteCode}`;
+  const inviteText = `Entra no meu bolão "${group.name}" no FootStats: ${inviteLink}`;
+  const canShare = typeof navigator.share === "function";
   const me = group.ranking.find((entry) => entry.isMe);
+
+  // No celular abre o menu de compartilhar do sistema; no computador, o WhatsApp Web.
+  async function shareInvite() {
+    if (canShare) {
+      try {
+        await navigator.share({ title: group.name, text: inviteText });
+      } catch {
+        // Fechar o menu sem escolher também cai aqui: não é erro.
+      }
+      return;
+    }
+    window.open(`https://wa.me/?text=${encodeURIComponent(inviteText)}`, "_blank", "noopener,noreferrer");
+  }
 
   async function copyInvite() {
     try {
@@ -97,6 +120,35 @@ function GroupView({ group }: { group: GroupDetail }) {
     });
   }
 
+  const invite = (
+    <section aria-labelledby="convite" className="rounded-panel border border-line bg-surface p-5 sm:p-7">
+      <h2 id="convite" className="font-display text-2xl font-extrabold uppercase text-ink">
+        Convidar amigos
+      </h2>
+      <p className="mt-1 text-sm text-ink-2">
+        Quem abrir o link entra com a conta Google e já aparece no ranking. Código:{" "}
+        <span className="font-mono font-semibold tracking-widest text-ink">{group.inviteCode}</span>
+      </p>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <code className="min-w-0 flex-[1_1_16rem] truncate rounded-[10px] border border-line bg-bg px-3 py-2.5 text-sm text-ink-2">
+          {inviteLink}
+        </code>
+        <Button onClick={shareInvite} icon={<Share2 className="h-4 w-4" aria-hidden="true" />}>
+          {canShare ? "Compartilhar" : "Mandar no WhatsApp"}
+        </Button>
+        <Button
+          variant="secondary"
+          onClick={copyInvite}
+          icon={
+            copied ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />
+          }
+        >
+          {copied ? "Copiado" : "Copiar link"}
+        </Button>
+      </div>
+    </section>
+  );
+
   return (
     <div className="space-y-10">
       <div className="pt-4">
@@ -111,52 +163,34 @@ function GroupView({ group }: { group: GroupDetail }) {
             ? `Você está em ${me.position}º lugar, com ${me.points} ${me.points === 1 ? "ponto" : "pontos"}. Placar exato vale 3; acertar só o vencedor ou o empate vale 1.`
             : "Placar exato vale 3 pontos; acertar só o vencedor ou o empate vale 1."
         }
-      >
-        <div className="mt-6 flex flex-wrap gap-3">
-          <Link to="/palpites" className={cn(buttonBase, buttonVariants.primary, buttonSizes.md)}>
-            <Target className="h-4 w-4" aria-hidden="true" />
-            Fazer palpites
-          </Link>
-        </div>
-      </PageHero>
+      />
 
-      <section aria-labelledby="convite" className="rounded-panel border border-line bg-surface p-5 sm:p-7">
-        <h2 id="convite" className="font-display text-2xl font-extrabold uppercase text-ink">
-          Convidar amigos
-        </h2>
-        <p className="mt-1 text-sm text-ink-2">
-          Quem abrir o link entra com a conta Google e já aparece no ranking. Código:{" "}
-          <span className="font-mono font-semibold tracking-widest text-ink">{group.inviteCode}</span>
-        </p>
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          <code className="min-w-0 flex-1 truncate rounded-[10px] border border-line bg-bg px-3 py-2.5 text-sm text-ink-2">
-            {inviteLink}
-          </code>
-          <Button
-            variant="secondary"
-            onClick={copyInvite}
-            icon={
-              copied ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />
-            }
-          >
-            {copied ? "Copiado" : "Copiar link"}
-          </Button>
+      {/* Bolão novo, só com o dono: o convite vem primeiro. */}
+      {group.memberCount === 1 && invite}
+
+      <section aria-label="Jogos e ranking do bolão" className="space-y-5">
+        <div className="max-w-sm">
+          <MatchTabs tabs={groupTabs} active={tab} onChange={setTab} idPrefix="bolao" label="Seções do bolão" />
+        </div>
+        <div role="tabpanel" id={panelId("bolao", tab)} aria-labelledby={tabId("bolao", tab)}>
+          {tab === "jogos" ? (
+            <GroupMatches competition={group.competition} />
+          ) : (
+            <div className="space-y-4">
+              <p className="text-sm text-ink-2">
+                {group.memberCount} {group.memberCount === 1 ? "participante" : "participantes"}
+              </p>
+              <RankingTable ranking={group.ranking} />
+              <p className="text-sm text-muted">
+                Contam os palpites nos jogos do {competition?.name ?? "campeonato"} já encerrados. Empate em pontos é
+                desfeito pelo número de placares exatos.
+              </p>
+            </div>
+          )}
         </div>
       </section>
 
-      <section aria-labelledby="ranking" className="space-y-4">
-        <SectionTitle id="ranking" size="md">
-          Ranking
-          <span className="ml-2 font-sans text-base font-medium normal-case text-muted">
-            · {group.memberCount} {group.memberCount === 1 ? "participante" : "participantes"}
-          </span>
-        </SectionTitle>
-        <RankingTable ranking={group.ranking} />
-        <p className="text-sm text-muted">
-          Contam os palpites feitos com conta nos jogos do {competition?.name ?? "campeonato"} já encerrados. Empate em
-          pontos é desfeito pelo número de placares exatos.
-        </p>
-      </section>
+      {group.memberCount > 1 && invite}
 
       <div className="border-t border-line pt-6">
         <Button

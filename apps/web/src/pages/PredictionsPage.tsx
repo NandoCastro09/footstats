@@ -9,6 +9,8 @@ import { PredictionListSkeleton } from "../components/skeletons/PageSkeletons";
 import PredictionCard from "../components/predictions/PredictionCard";
 import PredictionForm from "../components/predictions/PredictionForm";
 import { useToast } from "../components/toast/toastContext";
+import GroupSignIn from "../components/groups/GroupSignIn";
+import { useAuth } from "../auth/authContext";
 import { useDeletePrediction, usePredictions } from "../hooks/useApi";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { useLeague } from "../league/leagueContext";
@@ -19,9 +21,11 @@ import type { Prediction } from "../types";
 const VISIBLE_PREDICTIONS = 3;
 
 export default function PredictionsPage() {
-  usePageTitle("Palpites");
+  usePageTitle("Meus palpites");
+  const { status } = useAuth();
+  const signedIn = status === "signed-in";
   const toast = useToast();
-  const predictionsQuery = usePredictions();
+  const predictionsQuery = usePredictions(signedIn);
   const deleteMutation = useDeletePrediction();
   const { code: league, competition } = useLeague();
 
@@ -34,7 +38,7 @@ export default function PredictionsPage() {
     const target = toDelete;
     deleteMutation.mutate(target.id, {
       onSuccess: () => {
-        toast.success("Palpite excluído", `O palpite de ${target.name} foi removido.`);
+        toast.success("Palpite excluído", "Seu palpite foi removido.");
         if (editing?.id === target.id) setEditing(null);
       },
       onError: (error) => {
@@ -71,14 +75,20 @@ export default function PredictionsPage() {
   return (
     <div className="space-y-10">
       <PageHero
-        eyebrow={`Palpites · ${competition ? `${competition.name} ${competition.season}` : "carregando liga"}`}
+        eyebrow={`Meus palpites · ${competition ? `${competition.name} ${competition.season}` : "carregando liga"}`}
         title={
           <>
             Crave o <span className="text-lime">placar</span>
           </>
         }
-        description="Escolha uma partida que ainda não começou e diga quanto vai ficar. Você pode editar ou excluir o palpite depois."
+        description="Cada palpite vale para todos os seus bolões da liga. Placar exato vale 3 pontos, acertar o resultado vale 1. Dá para editar até o jogo começar."
       />
+
+      {status === "loading" ? (
+        <PredictionListSkeleton />
+      ) : !signedIn ? (
+        <GroupSignIn message="Entre com o Google para palpitar e ver seus palpites." />
+      ) : (
 
       <div className="flex flex-wrap items-start gap-8">
         <section
@@ -97,7 +107,7 @@ export default function PredictionsPage() {
 
         <section aria-labelledby="lista-title" className="min-w-0 flex-[1_1_320px] space-y-4">
           <SectionTitle id="lista-title" size="md">
-            Palpites enviados
+            Seus palpites
             {predictionsQuery.isSuccess && (
               <span className="ml-2 font-sans text-base font-medium normal-case text-muted">
                 · {predictions.length}
@@ -117,7 +127,7 @@ export default function PredictionsPage() {
             <EmptyState
               icon={<MessageSquarePlus className="h-10 w-10 text-lime" aria-hidden="true" />}
               title="Nenhum palpite ainda"
-              description="Use o formulário para enviar o primeiro palpite."
+              description="Use o formulário para enviar o primeiro palpite. Ele já conta nos seus bolões."
             />
           ) : (
             <>
@@ -136,10 +146,11 @@ export default function PredictionsPage() {
           )}
         </section>
       </div>
+      )}
 
       <Modal
         isOpen={showAll}
-        title={`Palpites enviados (${predictions.length})`}
+        title={`Seus palpites (${predictions.length})`}
         onClose={() => setShowAll(false)}
         cancelText="Fechar"
         size="xl"
@@ -164,7 +175,7 @@ export default function PredictionsPage() {
       >
         {toDelete && (
           <p>
-            Tem certeza que deseja excluir o palpite de <strong>{toDelete.name}</strong> para{" "}
+            Tem certeza que deseja excluir o seu palpite para{" "}
             <strong>
               {toDelete.match.homeTeam.name} {toDelete.homeGoals} x {toDelete.awayGoals}{" "}
               {toDelete.match.awayTeam.name}

@@ -37,7 +37,8 @@ export const persistOptions: Omit<PersistQueryClientOptions, "queryClient"> = {
   // Muda a cada build e com o modo de simulação, para não restaurar dado antigo ou mascarar o erro simulado.
   buster: `${import.meta.env.VITE_BUILD_ID ?? "dev"}:${JSON.stringify(getDemoSettings())}`,
   dehydrateOptions: {
-    // Bolões são da conta logada: não ficam salvos no navegador (computador compartilhado).
-    shouldDehydrateQuery: (query) => query.state.status === "success" && query.queryKey[0] !== "groups",
+    // Bolões e palpites são da conta logada: não ficam salvos no navegador (computador compartilhado).
+    shouldDehydrateQuery: (query) =>
+      query.state.status === "success" && query.queryKey[0] !== "groups" && query.queryKey[0] !== "predictions",
   },
 };

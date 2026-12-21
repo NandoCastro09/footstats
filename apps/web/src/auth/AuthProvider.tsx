@@ -21,7 +21,8 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
   // e apaga os bolões da conta anterior do cache.
   const refreshPredictions = useCallback(() => {
     queryClient.removeQueries({ queryKey: queryKeys.groups });
-    return queryClient.invalidateQueries({ queryKey: queryKeys.predictions });
+    queryClient.removeQueries({ queryKey: queryKeys.predictions });
+    return Promise.resolve();
   }, [queryClient]);
 
   // Ao abrir o site com um token salvo, confere com a API se ele ainda vale.

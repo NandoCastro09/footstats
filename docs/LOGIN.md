@@ -50,9 +50,9 @@ aparecer `"storage":"postgres"`.
 
 1. `/health` da API mostra `"storage":"postgres"` e `"login":true`.
 2. No site, o botão "Fazer login" aparece no topo. Entre com uma conta do Google.
-3. Em Palpites, o formulário mostra "Palpitando como …" sem os campos de nome e e-mail.
-4. Envie um palpite: ele aparece com "(você)" e os botões Editar e Excluir.
-5. Em outra conta, o mesmo palpite aparece sem Editar e Excluir.
+3. No menu da conta, **Meus palpites** abre o formulário com "Palpitando como …".
+4. Envie um palpite: ele aparece na lista com Editar e Excluir.
+5. Em outra conta, a lista começa vazia (cada conta vê só os seus palpites).
 
 ## Como funciona
 
@@ -61,14 +61,18 @@ aparecer `"storage":"postgres"`.
    públicas do Google e se o token foi emitido para o nosso `GOOGLE_CLIENT_ID`.
 3. A API cria ou atualiza a conta e devolve uma **sessão própria** (válida por 30 dias), que o
    site guarda e envia em `Authorization: Bearer <token>`.
-4. Palpite feito com conta só pode ser editado ou excluído pela mesma conta (a API devolve 403).
-   Palpites antigos, feitos só com nome e e-mail, continuam como antes.
+4. Todas as rotas de palpites pedem login (401 sem sessão). Cada conta vê, edita e exclui só os
+   seus palpites. Palpites antigos, de antes do login, ficam no banco só para leitura (403).
 
-O app desktop não tem login nesta fase: ele segue funcionando com nome e e-mail.
+O app desktop não tem login: a tela Palpites dele explica isso e abre os bolões no navegador.
 
 ## Bolões (fase 2)
 
 Precisam de login: sem conta, a página Bolões mostra o botão do Google.
+
+O bolão é o centro do site: a página de cada bolão tem as abas **Jogos** (próximos jogos da liga,
+com o placar direto na linha, e os seus últimos resultados com pontos) e **Ranking**. O menu
+principal fica Partidas · Classificação · Bolões · Ligas, e **Meus palpites** está no menu da conta.
 
 1. Em **Bolões**, a pessoa cria um bolão com nome e campeonato e recebe um link de convite
    (`/convite/<código>`, 8 letras e números sem os que confundem, como 0/O e 1/I).

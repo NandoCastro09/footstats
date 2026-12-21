@@ -11,9 +11,7 @@ export function createMemoryStore(): Store {
   const withCount = (group: GroupRecord) => ({ ...group, memberCount: members.get(group.id)?.size ?? 0 });
 
   const isDuplicate = (p: PredictionRecord, query: DuplicateQuery) =>
-    p.id !== query.ignoreId &&
-    p.matchId === query.matchId &&
-    (p.email === query.email || (query.userId !== null && p.userId === query.userId));
+    p.id !== query.ignoreId && p.matchId === query.matchId && p.userId === query.userId;
 
   return {
     kind: "memory",

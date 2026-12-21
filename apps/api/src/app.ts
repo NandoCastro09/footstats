@@ -75,10 +75,7 @@ export async function createApp({
   const storage = store ?? (await createStore(env.DATABASE_URL));
   app.decorate("dataSource", source);
   app.decorate("store", storage);
-  app.decorate(
-    "predictions",
-    createPredictionsService(source, storage.predictions, { seed: storage.kind === "memory" })
-  );
+  app.decorate("predictions", createPredictionsService(source, storage.predictions));
   app.decorate("groups", createGroupsService(source, storage.groups, storage.predictions));
   app.addHook("onClose", () => storage.close());
 

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { createApp, createOriginMatcher } from "./app.js";
 import type { Match, MatchDetails, Prediction, Standing, Team } from "./types.js";
-import { predictionsSeed } from "./data/predictions.js";
+import { InvalidGoogleToken } from "./auth/google.js";
 
 let app: FastifyInstance;
 
@@ -15,24 +15,31 @@ beforeAll(async () => {
       CORS_ORIGIN: "http://localhost:5173",
       DATA_SOURCE: "mock",
       FOOTBALL_DATA_TOKEN: undefined,
+      SESSION_SECRET: "segredo-de-teste-com-mais-de-32-caracteres",
     },
     logger: false,
+    // "Google" falso: o token é o próprio e-mail.
+    verifyGoogle: async (credential) => {
+      if (!credential.endsWith("@gmail.com")) throw new InvalidGoogleToken("token falso");
+      return { googleSub: credential, email: credential, name: credential.split("@")[0], pictureUrl: null };
+    },
   });
 });
 afterAll(() => app.close());
 beforeEach(() => app.predictions.reset());
 
+async function loginHeaders(email = "nando@gmail.com") {
+  const res = await app.inject({ method: "POST", url: "/api/auth/google", payload: { credential: email } });
+  return { authorization: `Bearer ${res.json().data.token}` };
+}
+
 async function freeScheduledMatchId() {
-  const seeds: Prediction[] = (await app.inject({ url: "/api/predictions" })).json().data;
-  const taken = new Set(seeds.map((p) => p.matchId));
   const res = await app.inject({ url: "/api/matches?status=scheduled" });
   const matches: Match[] = res.json().data;
-  return matches.find((m) => !taken.has(m.id))!.id;
+  return matches[0].id;
 }
 
 const validBody = (matchId: string) => ({
-  name: "Nando",
-  email: "nando@example.com",
   matchId,
   homeGoals: 2,
   awayGoals: 1,
@@ -237,111 +244,90 @@ describe("scorers", () => {
 });
 
 describe("predictions CRUD", () => {
-  it("GET lista os palpites iniciais com a partida embutida", async () => {
-    const res = await app.inject({ url: "/api/predictions" });
-    const data: Prediction[] = res.json().data;
-    expect(data).toHaveLength(3);
-    expect(data[0].match.id).toBe(data[0].matchId);
+  it("exige login para ver e para palpitar", async () => {
+    expect((await app.inject({ url: "/api/predictions" })).statusCode).toBe(401);
+    const res = await app.inject({ method: "POST", url: "/api/predictions", payload: validBody(await freeScheduledMatchId()) });
+    expect(res.statusCode).toBe(401);
+    expect(res.json().message).toMatch(/Google/);
+  });
+
+  it("começa vazio e lista só os palpites da própria conta", async () => {
+    const nando = await loginHeaders();
+    const ana = await loginHeaders("ana@gmail.com");
+    expect((await app.inject({ url: "/api/predictions", headers: nando })).json().data).toEqual([]);
+    await app.inject({ method: "POST", url: "/api/predictions", headers: ana, payload: validBody(await freeScheduledMatchId()) });
+    expect((await app.inject({ url: "/api/predictions", headers: nando })).json().data).toEqual([]);
+    const deAna: Prediction[] = (await app.inject({ url: "/api/predictions", headers: ana })).json().data;
+    expect(deAna).toHaveLength(1);
+    expect(deAna[0]).toMatchObject({ name: "ana", mine: true, fromAccount: true, points: null });
+    expect(deAna[0].match.id).toBe(deAna[0].matchId);
   });
 
   it("POST cria (201), PUT atualiza (200) e DELETE remove (204)", async () => {
+    const headers = await loginHeaders();
     const matchId = await freeScheduledMatchId();
 
-    const created = await app.inject({ method: "POST", url: "/api/predictions", payload: validBody(matchId) });
+    const created = await app.inject({ method: "POST", url: "/api/predictions", headers, payload: validBody(matchId) });
     expect(created.statusCode).toBe(201);
     const prediction: Prediction = created.json().data;
-    expect(prediction.emailMasked).toBe("na•••@example.com");
+    expect(prediction.emailMasked).toBe("na•••@gmail.com");
     expect(prediction).not.toHaveProperty("email");
 
     const updated = await app.inject({
       method: "PUT",
       url: `/api/predictions/${prediction.id}`,
+      headers,
       payload: { ...validBody(matchId), homeGoals: 3 },
     });
     expect(updated.statusCode).toBe(200);
     expect(updated.json().data.homeGoals).toBe(3);
 
-    const removed = await app.inject({ method: "DELETE", url: `/api/predictions/${prediction.id}` });
+    const removed = await app.inject({ method: "DELETE", url: `/api/predictions/${prediction.id}`, headers });
     expect(removed.statusCode).toBe(204);
     expect(removed.body).toBe("");
 
-    const again = await app.inject({ method: "DELETE", url: `/api/predictions/${prediction.id}` });
+    const again = await app.inject({ method: "DELETE", url: `/api/predictions/${prediction.id}`, headers });
     expect(again.statusCode).toBe(404);
+  });
+
+  it("nome e e-mail vêm da conta, mesmo se vierem no corpo", async () => {
+    const headers = await loginHeaders();
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/predictions",
+      headers,
+      payload: { ...validBody(await freeScheduledMatchId()), name: "Outro", email: "outro@example.com" },
+    });
+    expect(res.json().data).toMatchObject({ name: "nando", emailMasked: "na•••@gmail.com" });
   });
 
   it("400 com erros por campo", async () => {
     const res = await app.inject({
       method: "POST",
       url: "/api/predictions",
-      payload: { name: "", email: "invalido", matchId: "", homeGoals: -1, awayGoals: "dois" },
+      headers: await loginHeaders(),
+      payload: { matchId: "", homeGoals: -1, awayGoals: "dois" },
     });
     expect(res.statusCode).toBe(400);
     const body = res.json();
     expect(body.error).toBe("VALIDATION_ERROR");
-    expect(Object.keys(body.details).sort()).toEqual(
-      ["awayGoals", "email", "homeGoals", "matchId", "name"]
-    );
-    expect(body.details.name).toBe("Informe seu nome.");
+    expect(Object.keys(body.details).sort()).toEqual(["awayGoals", "homeGoals", "matchId"]);
+    expect(body.details.homeGoals).toBe("O placar não pode ser negativo.");
   });
-
-  it.each(["teste@gmail.comsadsadsad", "teste@gmail.co", "teste@.com", "a..b@example.com"])(
-    "400 para e-mail inválido (%s)",
-    async (email) => {
-      const res = await app.inject({ url: "/api/matches?status=scheduled" });
-      const [match] = res.json().data;
-      const created = await app.inject({
-        method: "POST",
-        url: "/api/predictions",
-        payload: { ...validBody(match?.id ?? "x"), email },
-      });
-      expect(created.statusCode).toBe(400);
-      expect(created.json().details.email).toBe("Informe um e-mail válido.");
-    }
-  );
 
   it("400 ao palpitar em partida encerrada", async () => {
     const res = await app.inject({ url: "/api/matches?status=finished" });
     const finishedId = res.json().data[0].id;
-    const created = await app.inject({ method: "POST", url: "/api/predictions", payload: validBody(finishedId) });
+    const created = await app.inject({ method: "POST", url: "/api/predictions", headers: await loginHeaders(), payload: validBody(finishedId) });
     expect(created.statusCode).toBe(400);
     expect(created.json().details.matchId).toBeDefined();
   });
 
-  it("nunca devolve o e-mail completo na listagem", async () => {
-    const res = await app.inject({ url: "/api/predictions" });
-    for (const seed of predictionsSeed) expect(res.body).not.toContain(seed.email);
-    expect(res.json().data[0].emailMasked).toMatch(/^.{1,2}•••@/);
-  });
-
-  it("PUT sem e-mail mantém o e-mail salvo", async () => {
+  it("409 para palpite duplicado (mesma conta e partida)", async () => {
+    const headers = await loginHeaders();
     const matchId = await freeScheduledMatchId();
-    const created: Prediction = (
-      await app.inject({ method: "POST", url: "/api/predictions", payload: validBody(matchId) })
-    ).json().data;
-    const { email: _omit, ...withoutEmail } = validBody(matchId);
-    const updated = await app.inject({
-      method: "PUT",
-      url: `/api/predictions/${created.id}`,
-      payload: { ...withoutEmail, homeGoals: 4 },
-    });
-    expect(updated.statusCode).toBe(200);
-    expect(updated.json().data.emailMasked).toBe("na•••@example.com");
-
-    // O e-mail mantido ainda conta para a regra de um palpite por partida.
-    const duplicate = await app.inject({ method: "POST", url: "/api/predictions", payload: validBody(matchId) });
-    expect(duplicate.statusCode).toBe(409);
-  });
-
-  it("409 para palpite duplicado (mesmo e-mail e partida)", async () => {
-    const [seed]: Prediction[] = (await app.inject({ url: "/api/predictions" })).json().data;
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/predictions",
-      payload: {
-        ...validBody(seed.matchId),
-        email: predictionsSeed.find((s) => s.id === seed.id)!.email.toUpperCase(),
-      },
-    });
+    await app.inject({ method: "POST", url: "/api/predictions", headers, payload: validBody(matchId) });
+    const res = await app.inject({ method: "POST", url: "/api/predictions", headers, payload: validBody(matchId) });
     expect(res.statusCode).toBe(409);
     expect(res.json().error).toBe("CONFLICT");
   });
@@ -350,7 +336,7 @@ describe("predictions CRUD", () => {
     const res = await app.inject({
       method: "POST",
       url: "/api/predictions",
-      headers: { "content-type": "application/json" },
+      headers: { ...(await loginHeaders()), "content-type": "application/json" },
       payload: "{ invalido",
     });
     expect(res.statusCode).toBe(400);
@@ -358,8 +344,24 @@ describe("predictions CRUD", () => {
   });
 
   it("404 ao atualizar palpite inexistente", async () => {
-    const res = await app.inject({ method: "PUT", url: "/api/predictions/nao-existe", payload: validBody(await freeScheduledMatchId()) });
+    const res = await app.inject({
+      method: "PUT",
+      url: "/api/predictions/nao-existe",
+      headers: await loginHeaders(),
+      payload: validBody(await freeScheduledMatchId()),
+    });
     expect(res.statusCode).toBe(404);
+  });
+
+  it("palpite antigo, sem conta, não pode ser alterado", async () => {
+    const now = new Date().toISOString();
+    await app.store.predictions.insert({
+      id: "antigo", userId: null, name: "Visitante", email: "v@example.com",
+      matchId: await freeScheduledMatchId(), homeGoals: 1, awayGoals: 1, comment: "", createdAt: now, updatedAt: now,
+    });
+    const res = await app.inject({ method: "DELETE", url: "/api/predictions/antigo", headers: await loginHeaders() });
+    expect(res.statusCode).toBe(403);
+    expect(res.json().message).toMatch(/antigo/);
   });
 });
 

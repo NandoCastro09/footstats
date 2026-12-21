@@ -60,7 +60,7 @@ function CurrentLeagueCard({ competition }: { competition: Competition }) {
   const shortcuts = [
     { to: "/", label: "Partidas", icon: CircleDot },
     { to: "/classificacao", label: "Classificação", icon: ListOrdered },
-    { to: "/palpites", label: "Palpites", icon: Target },
+    { to: "/palpites", label: "Meus palpites", icon: Target },
   ];
   return (
     <section aria-labelledby="liga-atual" className="rounded-panel border-2 border-lime bg-surface p-6">

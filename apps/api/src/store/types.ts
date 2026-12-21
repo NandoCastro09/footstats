@@ -6,8 +6,7 @@ import type { GroupRecord, PredictionRecord, UserRecord } from "../types.js";
 
 export interface DuplicateQuery {
   matchId: string;
-  email: string;
-  userId: string | null;
+  userId: string;
   /** Palpite que está sendo editado: não conta como duplicado de si mesmo. */
   ignoreId?: string;
 }
@@ -22,7 +21,7 @@ export interface PredictionsStore {
   update(record: PredictionRecord): Promise<void>;
   /** false quando o palpite não existia. */
   remove(id: string): Promise<boolean>;
-  /** Já existe palpite da mesma pessoa (conta ou e-mail) para a mesma partida? */
+  /** A conta já tem palpite para a mesma partida? */
   hasDuplicate(query: DuplicateQuery): Promise<boolean>;
   clear(): Promise<void>;
 }

@@ -203,16 +203,8 @@ export interface DataSourceInfo {
   fallback: boolean;
 }
 
-export type PredictionInput = Pick<
-  Prediction,
-  "name" | "matchId" | "homeGoals" | "awayGoals" | "comment"
-> & { email: string };
-
-/** Na edição o e-mail não é enviado: a API mantém o que já está salvo. */
-export type PredictionUpdateInput = Omit<PredictionInput, "email"> & { email?: string };
-
-/** Com conta, nome e e-mail vêm do Google e não são enviados. */
-export type AccountPredictionInput = Omit<PredictionInput, "name" | "email">;
+/** O que se envia para criar ou editar um palpite (nome e e-mail vêm da conta Google). */
+export type PredictionInput = Pick<Prediction, "matchId" | "homeGoals" | "awayGoals" | "comment">;
 
 export interface ApiErrorBody {
   error: string;

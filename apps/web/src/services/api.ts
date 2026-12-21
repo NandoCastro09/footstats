@@ -7,14 +7,13 @@ import type {
   MatchStatus,
   Prediction,
   PredictionInput,
-  PredictionUpdateInput,
   RoundsSummary,
   Scorer,
   Standing,
   Team,
   User,
 } from "../types";
-import type { AccountPredictionInput, GroupDetail, GroupInput, GroupInvite, GroupSummary } from "../types";
+import type { GroupDetail, GroupInput, GroupInvite, GroupSummary } from "../types";
 import { expireSession, getSessionToken } from "../auth/session";
 import { demoHeaders } from "./demoSettings";
 import { send, TransportError, type TransportRequest, type TransportResponse } from "./transport";
@@ -193,12 +192,12 @@ export const api = {
   },
   predictions: {
     list: () => request<Prediction[]>("/api/predictions"),
-    create: (input: PredictionInput | AccountPredictionInput) =>
+    create: (input: PredictionInput) =>
       request<Prediction>("/api/predictions", {
         method: "POST",
         body: JSON.stringify(input),
       }),
-    update: (id: string, input: PredictionUpdateInput | AccountPredictionInput) =>
+    update: (id: string, input: PredictionInput) =>
       request<Prediction>(`/api/predictions/${encodeURIComponent(id)}`, {
         method: "PUT",
         body: JSON.stringify(input),

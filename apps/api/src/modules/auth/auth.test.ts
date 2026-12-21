@@ -61,11 +61,8 @@ async function login(app: FastifyInstance, email: string) {
 const auth = (token: string) => ({ authorization: `Bearer ${token}` });
 
 async function scheduledMatchIds(app: FastifyInstance) {
-  const taken = new Set(
-    ((await app.inject({ url: "/api/predictions" })).json().data as Prediction[]).map((p) => p.matchId)
-  );
   const matches: Match[] = (await app.inject({ url: "/api/matches?status=scheduled" })).json().data;
-  return matches.map((m) => m.id).filter((id) => !taken.has(id));
+  return matches.map((m) => m.id);
 }
 
 const score = (matchId: string) => ({ matchId, homeGoals: 1, awayGoals: 0, comment: "" });
@@ -138,12 +135,11 @@ describe("palpites com conta", () => {
     expect(res.json().data).not.toHaveProperty("userId");
   });
 
-  it("sem conta, nome e e-mail continuam obrigatórios", async () => {
+  it("sem conta não dá para palpitar (401)", async () => {
     const app = await makeApp();
     const [matchId] = await scheduledMatchIds(app);
-    const res = await app.inject({ method: "POST", url: "/api/predictions", payload: score(matchId) });
-    expect(res.statusCode).toBe(400);
-    expect(res.json().details).toMatchObject({ name: expect.any(String), email: expect.any(String) });
+    const res = await app.inject({ method: "POST", url: "/api/predictions", payload: { ...score(matchId), name: "x", email: "x@example.com" } });
+    expect(res.statusCode).toBe(401);
   });
 
   it("um palpite por conta em cada partida", async () => {
@@ -167,41 +163,28 @@ describe("palpites com conta", () => {
     const put = (headers = {}) =>
       app.inject({ method: "PUT", url: `/api/predictions/${created.id}`, headers, payload: { ...score(matchId), homeGoals: 3 } });
     expect((await put(auth(ana.token))).statusCode).toBe(403);
-    expect((await put()).statusCode).toBe(403);
+    expect((await put()).statusCode).toBe(401);
     const ok = await put(auth(nando.token));
     expect(ok.statusCode).toBe(200);
     expect(ok.json().data.homeGoals).toBe(3);
 
-    const mineFor = async (token?: string) =>
-      ((await app.inject({ url: `/api/predictions?matchId=${matchId}`, headers: token ? auth(token) : {} })).json()
-        .data as Prediction[])[0].mine;
-    expect(await mineFor(nando.token)).toBe(true);
-    expect(await mineFor(ana.token)).toBe(false);
-    expect(await mineFor()).toBe(false);
+    // Cada um vê só os seus: a Ana não vê o palpite do Nando.
+    const listFor = async (token: string) =>
+      (await app.inject({ url: `/api/predictions?matchId=${matchId}`, headers: auth(token) })).json().data as Prediction[];
+    expect((await listFor(nando.token))[0].mine).toBe(true);
+    expect(await listFor(ana.token)).toEqual([]);
 
     const del = (headers = {}) => app.inject({ method: "DELETE", url: `/api/predictions/${created.id}`, headers });
     expect((await del(auth(ana.token))).statusCode).toBe(403);
     expect((await del(auth(nando.token))).statusCode).toBe(204);
   });
 
-  it("palpites antigos, sem conta, continuam editáveis como antes", async () => {
-    const app = await makeApp();
-    const [seed] = (await app.inject({ url: "/api/predictions" })).json().data as Prediction[];
-    expect(seed.fromAccount).toBe(false);
-    const res = await app.inject({
-      method: "PUT",
-      url: `/api/predictions/${seed.id}`,
-      payload: { name: seed.name, matchId: seed.matchId, homeGoals: 0, awayGoals: 0, comment: "" },
-    });
-    expect(res.statusCode).toBe(200);
-  });
 });
 
 describe("com Postgres", () => {
   it("palpites e contas sobrevivem quando a API reinicia, e não há palpites de exemplo", async () => {
     const store = await postgresStore();
     const first = await makeApp({ store });
-    expect((await first.inject({ url: "/api/predictions" })).json().data).toEqual([]);
     expect((await first.inject({ url: "/health" })).json().storage).toBe("postgres");
 
     const { token, user } = await login(first, "nando@gmail.com");

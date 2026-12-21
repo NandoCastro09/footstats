@@ -147,12 +147,10 @@ export function createPostgresStore(pool: Pool): Store {
         const result = await pool.query("DELETE FROM predictions WHERE id = $1", [id]);
         return (result.rowCount ?? 0) > 0;
       },
-      async hasDuplicate({ matchId, email, userId, ignoreId }) {
+      async hasDuplicate({ matchId, userId, ignoreId }) {
         const { rows } = await pool.query(
-          `SELECT id FROM predictions
-           WHERE match_id = $1 AND id <> $2 AND (email = $3 OR (user_id IS NOT NULL AND user_id = $4))
-           LIMIT 1`,
-          [matchId, ignoreId ?? "", email, userId ?? ""]
+          "SELECT id FROM predictions WHERE match_id = $1 AND user_id = $2 AND id <> $3 LIMIT 1",
+          [matchId, userId, ignoreId ?? ""]
         );
         return rows.length > 0;
       },

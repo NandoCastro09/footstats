@@ -171,7 +171,8 @@ navegador é público.
   sempre fecha (jogos = V + E + D, pontos = 3V + E). É usado nos testes, como reserva, e
   quando não há token configurado.
 
-Os **palpites** ficam em memória na própria API e voltam ao estado inicial quando ela reinicia.
+Os **palpites** exigem conta Google e ficam no Postgres (sem `DATABASE_URL`, ficam em memória e
+somem quando a API reinicia).
 
 ---
 
@@ -189,10 +190,10 @@ URL base: `http://localhost:3000` (local) ou a URL do Render (produção).
 | `GET` | `/api/teams` | Times da liga. Query: `competition` | 200, 404, 503 |
 | `GET` | `/api/teams/:id` | Time de qualquer liga, com classificação, técnico e elenco | 200, 404 |
 | `GET` | `/api/scorers` | Artilharia. Query: `competition`, `team` (id do time) e `limit` (1 a 100) | 200, 400, 404, 503 |
-| `GET` | `/api/predictions` | Lista palpites (com a partida embutida). Query opcional: `matchId` | 200 |
-| `POST` | `/api/predictions` | Cria um palpite | **201**, 400, 409 |
-| `PUT` | `/api/predictions/:id` | Substitui um palpite | 200, 400, 404, 409 |
-| `DELETE` | `/api/predictions/:id` | Exclui um palpite | **204**, 404 |
+| `GET` | `/api/predictions` | Lista os palpites da conta logada (com a partida embutida). Query opcional: `matchId` | 200, 401 |
+| `POST` | `/api/predictions` | Cria um palpite da conta logada | **201**, 400, 401, 409 |
+| `PUT` | `/api/predictions/:id` | Substitui um palpite seu | 200, 400, 401, 403, 404, 409 |
+| `DELETE` | `/api/predictions/:id` | Exclui um palpite seu | **204**, 401, 403, 404 |
 
 **Corpo do POST e do PUT:**
 
@@ -207,11 +208,12 @@ URL base: `http://localhost:3000` (local) ou a URL do Render (produção).
 }
 ```
 
-No `PUT`, o `email` é opcional: se não vier, a API mantém o que já está salvo.
+Todas as rotas de palpites pedem `Authorization: Bearer <sessão>`. O corpo tem só `matchId`,
+`homeGoals`, `awayGoals` e `comment`: nome e e-mail vêm da conta Google.
 
 **Privacidade:** as respostas nunca trazem o e-mail completo. No lugar dele vem
 `"emailMasked": "an•••@example.com"`. O e-mail completo fica só no servidor, para a regra de
-um palpite por e-mail em cada partida.
+palpites antigos, de antes do login (hoje só para leitura). Vale um palpite por conta em cada partida.
 
 **Formato de sucesso:** `{ "data": ... }`
 
@@ -280,8 +282,8 @@ Os outros valores padrão já funcionam localmente. Para alterá-los, copie os e
 `CORS_ORIGIN`, `DATA_SOURCE`, `FOOTBALL_DATA_TOKEN` e `API_FOOTBALL_KEY`).
 
 Login com Google e banco Postgres são opcionais (`DATABASE_URL`, `GOOGLE_CLIENT_ID`,
-`SESSION_SECRET` na API e `VITE_GOOGLE_CLIENT_ID` no front): sem eles, os palpites ficam na
-memória e são feitos com nome e e-mail. Passo a passo em [docs/LOGIN.md](docs/LOGIN.md).
+`SESSION_SECRET` na API e `VITE_GOOGLE_CLIENT_ID` no front): sem eles, o site mostra partidas,
+classificação e ligas, mas palpites e bolões ficam desligados. Passo a passo em [docs/LOGIN.md](docs/LOGIN.md).
 
 ### Scripts
 
@@ -314,7 +316,7 @@ footstats/
 │       └── src/
 │           ├── modules/        # competitions, matches, standings, teams, scorers, predictions
 │           ├── sources/        # Fontes de dados: football-data.org, API-Football, mock e reserva
-│           ├── data/           # Mock, ligação de ids entre as APIs, correções de técnico, palpites iniciais
+│           ├── data/           # Mock, ligação de ids entre as APIs, correções de técnico
 │           ├── plugins/        # Tratamento de erros e simulação
 │           └── *.test.ts       # Testes (Vitest)
 ├── docs/DEPLOY.md              # Passo a passo do deploy
