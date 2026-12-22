@@ -190,6 +190,26 @@ describe.each([
     expect(list.find((p) => p.mine)?.points).toBe(3);
   });
 
+  it("ranking guarda o placar dos jogos encerrados e usa o que está no banco", async () => {
+    const { app, login, createGroup } = await setup();
+    const nando = await login("nando@gmail.com");
+    const group = (await createGroup(nando.token)).json().data as GroupDetail;
+    const [m1] = (await finishedMatches(app)).filter((m) => m.competition === "BSA");
+    await guess(app, nando.user, m1, m1.homeScore!, m1.awayScore!);
+
+    const first = (await app.inject({ url: `/api/groups/${group.id}`, headers: auth(nando.token) })).json().data.ranking;
+    expect(first[0].points).toBe(3);
+    const saved = await app.store.results.getMany([m1.id]);
+    expect(saved.get(m1.id)).toEqual({ matchId: m1.id, competition: "BSA", homeScore: m1.homeScore, awayScore: m1.awayScore });
+
+    // Jogo que a fonte não lista mais: vale o placar guardado.
+    const fake = { ...m1, id: "jogo-guardado" };
+    await app.store.results.save([{ matchId: fake.id, competition: "BSA", homeScore: 2, awayScore: 0 }]);
+    await guess(app, nando.user, fake, 2, 0);
+    const second = (await app.inject({ url: `/api/groups/${group.id}`, headers: auth(nando.token) })).json().data.ranking;
+    expect(second[0]).toMatchObject({ points: 6, exact: 2, scored: 2 });
+  });
+
   it("sair e excluir: o dono não sai, só o dono exclui", async () => {
     const { app, login, createGroup } = await setup();
     const nando = await login("nando@gmail.com");

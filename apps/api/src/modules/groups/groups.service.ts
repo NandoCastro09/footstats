@@ -1,8 +1,8 @@
 import { randomInt, randomUUID } from "node:crypto";
 import type { GroupDetail, GroupInvite, GroupSummary, Match, RankingEntry, UserRecord } from "../../types.js";
 import type { DataSource } from "../../sources/types.js";
-import type { GroupsStore, GroupWithCount, PredictionsStore } from "../../store/types.js";
-import { scoreKind, POINTS } from "../../lib/scoring.js";
+import type { GroupsStore, GroupWithCount, MatchResult, PredictionsStore, ResultsStore } from "../../store/types.js";
+import { resultKind, POINTS } from "../../lib/scoring.js";
 import { forbidden, notFound, validationError } from "../../lib/errors.js";
 import type { GroupInput } from "./groups.schemas.js";
 
@@ -19,7 +19,12 @@ export function newInviteCode() {
   return Array.from({ length: CODE_LENGTH }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join("");
 }
 
-export function createGroupsService(source: DataSource, groups: GroupsStore, predictions: PredictionsStore) {
+export function createGroupsService(
+  source: DataSource,
+  groups: GroupsStore,
+  predictions: PredictionsStore,
+  results: ResultsStore
+) {
   const competitionCodes = () => new Set(source.listCompetitions().map((c) => c.code));
 
   const summary = (group: GroupWithCount, viewer: UserRecord): GroupSummary => ({
@@ -39,25 +44,46 @@ export function createGroupsService(source: DataSource, groups: GroupsStore, pre
     return group;
   }
 
+  /**
+   * Placar final dos jogos palpitados. Primeiro olha o banco; o que faltar vem da fonte numa
+   * chamada só (a temporada do campeonato do bolão), e os jogos que acabaram ficam guardados.
+   */
+  async function finishedResults(group: GroupWithCount, matchIds: string[]): Promise<Map<string, MatchResult>> {
+    const saved = await results.getMany(matchIds);
+    const missing = new Set(matchIds.filter((id) => !saved.has(id)));
+    if (missing.size === 0) return saved;
+
+    // Palpites de outros campeonatos não contam neste bolão, então basta a temporada dele.
+    // Se a fonte falhar, o ranking sai com o que já está guardado em vez de dar erro.
+    let season: Match[];
+    try {
+      season = await source.listMatches(group.competition);
+    } catch {
+      return saved;
+    }
+    const fresh: MatchResult[] = season
+      .filter((m) => missing.has(m.id) && m.status === "finished" && m.homeScore !== null && m.awayScore !== null)
+      .map((m) => ({ matchId: m.id, competition: m.competition, homeScore: m.homeScore!, awayScore: m.awayScore! }));
+
+    // Dados de reserva (mock) não são placares reais: esses não vão para o banco.
+    if (fresh.length > 0 && !source.info().fallback) await results.save(fresh);
+    for (const result of fresh) saved.set(result.matchId, result);
+    return saved;
+  }
+
   async function ranking(group: GroupWithCount, viewer: UserRecord): Promise<RankingEntry[]> {
     const members = await groups.members(group.id);
     const records = await predictions.listByUsers(members.map((m) => m.id));
-
-    // Cada partida é buscada uma vez, mesmo com muitos palpites nela.
-    const matches = new Map<string, Promise<Match | null>>();
-    const matchOf = (id: string) => {
-      if (!matches.has(id)) matches.set(id, source.findMatch(id));
-      return matches.get(id)!;
-    };
+    const finished = await finishedResults(group, [...new Set(records.map((r) => r.matchId))]);
 
     const totals = new Map(members.map((m) => [m.id, { points: 0, exact: 0, outcome: 0, scored: 0 }]));
     for (const record of records) {
-      const match = await matchOf(record.matchId);
-      // Só contam os jogos do campeonato do bolão.
-      if (!match || match.competition !== group.competition) continue;
-      const kind = scoreKind(record, match);
+      const result = finished.get(record.matchId);
+      // Só contam os jogos encerrados do campeonato do bolão.
+      if (!result || result.competition !== group.competition) continue;
+      const kind = resultKind(record, result);
       const total = totals.get(record.userId!);
-      if (!kind || !total) continue;
+      if (!total) continue;
       total.scored += 1;
       total.points += POINTS[kind];
       if (kind === "exact") total.exact += 1;

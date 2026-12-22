@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Pool, QueryResultRow } from "pg";
 import type { GroupRecord, PredictionRecord, UserRecord } from "../types.js";
-import type { GroupWithCount, Store } from "./types.js";
+import type { GroupWithCount, MatchResult, Store } from "./types.js";
 
 // Cria as tabelas se ainda não existirem. Roda toda vez que a API sobe; é seguro repetir.
 // Para mudar uma tabela no futuro, acrescente um novo comando no fim desta lista.
@@ -44,6 +44,14 @@ const MIGRATIONS = [
     PRIMARY KEY (group_id, user_id)
   )`,
   `CREATE INDEX IF NOT EXISTS group_members_user_idx ON group_members (user_id)`,
+  // Fase 3: placar dos jogos encerrados, para o ranking não depender da fonte a cada abertura.
+  `CREATE TABLE IF NOT EXISTS match_results (
+    match_id TEXT PRIMARY KEY,
+    competition TEXT NOT NULL,
+    home_score SMALLINT NOT NULL,
+    away_score SMALLINT NOT NULL,
+    saved_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  )`,
 ];
 
 export async function migrate(pool: Pool) {
@@ -258,6 +266,42 @@ export function createPostgresStore(pool: Pool): Store {
       async clear() {
         await pool.query("DELETE FROM group_members");
         await pool.query("DELETE FROM user_groups");
+      },
+    },
+
+    results: {
+      async getMany(matchIds) {
+        const found = new Map<string, MatchResult>();
+        if (matchIds.length === 0) return found;
+        const placeholders = matchIds.map((_, i) => `$${i + 1}`).join(", ");
+        const { rows } = await pool.query(
+          `SELECT * FROM match_results WHERE match_id IN (${placeholders})`,
+          matchIds
+        );
+        for (const row of rows) {
+          found.set(row.match_id, {
+            matchId: row.match_id,
+            competition: row.competition,
+            homeScore: Number(row.home_score),
+            awayScore: Number(row.away_score),
+          });
+        }
+        return found;
+      },
+      async save(results) {
+        for (const r of results) {
+          await pool.query(
+            `INSERT INTO match_results (match_id, competition, home_score, away_score, saved_at)
+             VALUES ($1, $2, $3, $4, now())
+             ON CONFLICT (match_id) DO UPDATE
+               SET competition = EXCLUDED.competition, home_score = EXCLUDED.home_score,
+                   away_score = EXCLUDED.away_score, saved_at = now()`,
+            [r.matchId, r.competition, r.homeScore, r.awayScore]
+          );
+        }
+      },
+      async clear() {
+        await pool.query("DELETE FROM match_results");
       },
     },
 
