@@ -11,14 +11,24 @@ interface Guess {
   awayGoals: number;
 }
 
+interface FinalScore {
+  homeScore: number;
+  awayScore: number;
+}
+
+/** Que tipo de acerto foi o palpite, dado o placar final. */
+export function resultKind(guess: Guess, result: FinalScore): ScoreKind {
+  if (guess.homeGoals === result.homeScore && guess.awayGoals === result.awayScore) return "exact";
+  const outcome = (home: number, away: number) => Math.sign(home - away);
+  return outcome(guess.homeGoals, guess.awayGoals) === outcome(result.homeScore, result.awayScore)
+    ? "outcome"
+    : "miss";
+}
+
 /** Que tipo de acerto foi o palpite, ou null enquanto o jogo não terminou. */
 export function scoreKind(guess: Guess, match: Match): ScoreKind | null {
   if (match.status !== "finished" || match.homeScore === null || match.awayScore === null) return null;
-  if (guess.homeGoals === match.homeScore && guess.awayGoals === match.awayScore) return "exact";
-  const outcome = (home: number, away: number) => Math.sign(home - away);
-  return outcome(guess.homeGoals, guess.awayGoals) === outcome(match.homeScore, match.awayScore)
-    ? "outcome"
-    : "miss";
+  return resultKind(guess, { homeScore: match.homeScore, awayScore: match.awayScore });
 }
 
 /** Pontos do palpite, ou null enquanto o jogo não terminou. */

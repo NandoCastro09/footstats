@@ -62,10 +62,28 @@ export interface GroupsStore {
   clear(): Promise<void>;
 }
 
+/** Placar final de um jogo encerrado. */
+export interface MatchResult {
+  matchId: string;
+  competition: string;
+  homeScore: number;
+  awayScore: number;
+}
+
+/** Resultados guardados para o ranking não buscar na fonte, a cada vez, jogo que já acabou. */
+export interface ResultsStore {
+  /** Só os jogos que já estão guardados aparecem no Map. */
+  getMany(matchIds: string[]): Promise<Map<string, MatchResult>>;
+  /** Grava ou corrige o placar (a fonte às vezes corrige um resultado). */
+  save(results: MatchResult[]): Promise<void>;
+  clear(): Promise<void>;
+}
+
 export interface Store {
   kind: "memory" | "postgres";
   predictions: PredictionsStore;
   users: UsersStore;
   groups: GroupsStore;
+  results: ResultsStore;
   close(): Promise<void>;
 }

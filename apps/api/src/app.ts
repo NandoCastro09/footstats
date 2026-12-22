@@ -76,7 +76,7 @@ export async function createApp({
   app.decorate("dataSource", source);
   app.decorate("store", storage);
   app.decorate("predictions", createPredictionsService(source, storage.predictions));
-  app.decorate("groups", createGroupsService(source, storage.groups, storage.predictions));
+  app.decorate("groups", createGroupsService(source, storage.groups, storage.predictions, storage.results));
   app.addHook("onClose", () => storage.close());
 
   if (storage.kind === "memory") {

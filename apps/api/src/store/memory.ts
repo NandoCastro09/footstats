@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { GroupRecord, PredictionRecord, UserRecord } from "../types.js";
-import type { DuplicateQuery, GoogleProfile, Store } from "./types.js";
+import type { DuplicateQuery, GoogleProfile, MatchResult, Store } from "./types.js";
 
 export function createMemoryStore(): Store {
   const predictions = new Map<string, PredictionRecord>();
@@ -8,6 +8,7 @@ export function createMemoryStore(): Store {
   const groups = new Map<string, GroupRecord>();
   /** groupId -> (userId -> data de entrada) */
   const members = new Map<string, Map<string, string>>();
+  const results = new Map<string, MatchResult>();
   const withCount = (group: GroupRecord) => ({ ...group, memberCount: members.get(group.id)?.size ?? 0 });
 
   const isDuplicate = (p: PredictionRecord, query: DuplicateQuery) =>
@@ -109,6 +110,23 @@ export function createMemoryStore(): Store {
       async clear() {
         groups.clear();
         members.clear();
+      },
+    },
+
+    results: {
+      async getMany(matchIds) {
+        const found = new Map<string, MatchResult>();
+        for (const id of matchIds) {
+          const result = results.get(id);
+          if (result) found.set(id, { ...result });
+        }
+        return found;
+      },
+      async save(list) {
+        for (const r of list) results.set(r.matchId, { ...r });
+      },
+      async clear() {
+        results.clear();
       },
     },
 

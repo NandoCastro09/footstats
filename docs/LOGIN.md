@@ -85,3 +85,10 @@ principal fica Partidas · Classificação · Bolões · Ligas, e **Meus palpite
 5. Quem criou o bolão pode excluí-lo (os palpites continuam salvos); os outros podem sair.
 
 As tabelas `user_groups` e `group_members` são criadas sozinhas quando a API sobe.
+
+## Resultados salvos (fase 3)
+
+O ranking guarda o placar final de cada jogo encerrado na tabela `match_results`, criada
+sozinha quando a API sobe. Ao abrir um bolão, a API lê os placares do banco e só consulta a
+fonte (uma chamada para a temporada do campeonato do bolão) para os jogos que ainda faltam.
+Placar de dados mock nunca é guardado, e se a fonte falhar o ranking usa o que já está salvo.
