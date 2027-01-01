@@ -1,7 +1,7 @@
 // Contrato entre a interface (renderer) e o processo principal do Electron.
 // Só tipos: o preload roda em sandbox e não pode importar código de outros arquivos.
 
-export type HttpMethod = "GET" | "POST" | "PUT" | "DELETE";
+export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 /** Mesmo formato do transporte do site (apps/web/src/services/transport.ts). */
 export interface TransportRequest {

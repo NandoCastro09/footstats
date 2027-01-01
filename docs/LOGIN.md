@@ -83,6 +83,8 @@ principal fica Partidas · Classificação · Bolões · Ligas, e **Meus palpite
 4. **Ranking:** soma os pontos dos palpites feitos com conta nos jogos já encerrados do
    campeonato do bolão. Empate em pontos é desfeito pelo número de placares exatos.
 5. Quem criou o bolão pode excluí-lo (os palpites continuam salvos); os outros podem sair.
+6. Quem criou o bolão pode **renomeá-lo** (`PATCH /api/groups/:id`, mesmas regras de nome da
+   criação). O código e o link de convite continuam os mesmos.
 
 As tabelas `user_groups` e `group_members` são criadas sozinhas quando a API sobe.
 
@@ -92,3 +94,13 @@ O ranking guarda o placar final de cada jogo encerrado na tabela `match_results`
 sozinha quando a API sobe. Ao abrir um bolão, a API lê os placares do banco e só consulta a
 fonte (uma chamada para a temporada do campeonato do bolão) para os jogos que ainda faltam.
 Placar de dados mock nunca é guardado, e se a fonte falhar o ranking usa o que já está salvo.
+
+## Ranking por rodada
+
+Além do ranking geral, a aba **Ranking** tem o seletor **Ver ranking** com cada rodada que já
+teve jogo palpitado encerrado (ex.: quem fez mais pontos na rodada 19). A API manda tudo junto
+em `GET /api/groups/:id`, no campo `rounds` (da rodada mais recente para a mais antiga).
+
+Para isso `match_results` ganhou a coluna `round` (`ALTER TABLE ... ADD COLUMN IF NOT EXISTS`,
+roda sozinho quando a API sobe). Placar salvo antes disso fica com `round` vazio e é completado
+na próxima vez que alguém abre o bolão.

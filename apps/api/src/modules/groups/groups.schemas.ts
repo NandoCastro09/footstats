@@ -15,6 +15,11 @@ export const groupBodySchema = z.object(
 
 export type GroupInput = z.infer<typeof groupBodySchema>;
 
+/** Renomear: só o nome, com as mesmas regras de quando o bolão é criado. */
+export const groupRenameSchema = groupBodySchema.pick({ name: true });
+
+export type GroupRenameInput = z.infer<typeof groupRenameSchema>;
+
 export const groupParamsSchema = z.object({ id: z.string().min(1) });
 
 export const inviteParamsSchema = z.object({

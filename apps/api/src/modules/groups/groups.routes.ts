@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { unauthorized } from "../../lib/errors.js";
-import { groupBodySchema, groupParamsSchema, inviteParamsSchema } from "./groups.schemas.js";
+import { groupBodySchema, groupParamsSchema, groupRenameSchema, inviteParamsSchema } from "./groups.schemas.js";
 
 // Bolões exigem conta: o ranking é por pessoa.
 function requireUser(request: FastifyRequest) {
@@ -23,6 +23,13 @@ export async function groupsRoutes(app: FastifyInstance) {
     const user = requireUser(request);
     const { id } = groupParamsSchema.parse(request.params);
     return { data: await app.groups.get(id, user) };
+  });
+
+  // Renomear: só o dono. Responde o bolão já com o nome novo.
+  app.patch("/groups/:id", async (request) => {
+    const user = requireUser(request);
+    const { id } = groupParamsSchema.parse(request.params);
+    return { data: await app.groups.rename(id, groupRenameSchema.parse(request.body), user) };
   });
 
   // Prévia do convite: funciona sem login, para o link mostrar o nome do bolão.

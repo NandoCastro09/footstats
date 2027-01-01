@@ -57,6 +57,8 @@ export interface GroupsStore {
   removeMember(groupId: string, userId: string): Promise<boolean>;
   isMember(groupId: string, userId: string): Promise<boolean>;
   members(groupId: string): Promise<UserRecord[]>;
+  /** Troca o nome do bolão (o convite e os membros continuam os mesmos). */
+  rename(id: string, name: string): Promise<void>;
   /** Apaga o bolão e a lista de membros (os palpites continuam). */
   remove(id: string): Promise<void>;
   clear(): Promise<void>;
@@ -68,6 +70,8 @@ export interface MatchResult {
   competition: string;
   homeScore: number;
   awayScore: number;
+  /** Rodada do jogo. null em placares salvos antes do ranking por rodada existir. */
+  round: number | null;
 }
 
 /** Resultados guardados para o ranking não buscar na fonte, a cada vez, jogo que já acabou. */

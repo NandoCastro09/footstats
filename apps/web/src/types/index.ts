@@ -236,8 +236,17 @@ export interface RankingEntry {
   isMe: boolean;
 }
 
-export interface GroupDetail extends GroupSummary {
+/** Ranking de uma rodada só. */
+export interface RoundRanking {
+  round: number;
   ranking: RankingEntry[];
+}
+
+export interface GroupDetail extends GroupSummary {
+  /** Ranking geral: todos os jogos encerrados. */
+  ranking: RankingEntry[];
+  /** Rodadas com jogo palpitado já encerrado, da mais recente para a mais antiga. Pode faltar numa API antiga. */
+  rounds?: RoundRanking[];
 }
 
 /** O que o link de convite mostra antes de entrar. */
