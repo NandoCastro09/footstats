@@ -236,11 +236,12 @@ describe.each([
     const group = (await createGroup(nando.token)).json().data as GroupDetail;
     await app.inject({ method: "POST", url: `/api/groups/invite/${group.inviteCode}/join`, headers: auth(ana.token) });
 
-    const finished = (await finishedMatches(app)).filter((m) => m.competition === "BSA" && m.round > 0);
-    const rounds = [...new Set(finished.map((m) => m.round))].sort((a, b) => a - b);
-    expect(rounds.length).toBeGreaterThanOrEqual(2);
-    const early = finished.find((m) => m.round === rounds[0])!;
-    const late = finished.find((m) => m.round === rounds[rounds.length - 1])!;
+    // O mock só tem jogos encerrados de uma rodada: o jogo da rodada anterior fica guardado no banco.
+    const late = (await finishedMatches(app)).find((m) => m.competition === "BSA" && m.round > 1)!;
+    const early = { ...late, id: "jogo-rodada-anterior", round: late.round - 1, homeScore: 1, awayScore: 1 };
+    await app.store.results.save([
+      { matchId: early.id, competition: "BSA", homeScore: 1, awayScore: 1, round: early.round },
+    ]);
 
     // Nando acerta o placar do jogo antigo; Ana acerta o do jogo mais recente.
     await guess(app, nando.user, early, early.homeScore!, early.awayScore!);
