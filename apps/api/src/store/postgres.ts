@@ -52,6 +52,8 @@ const MIGRATIONS = [
     away_score SMALLINT NOT NULL,
     saved_at TIMESTAMPTZ NOT NULL DEFAULT now()
   )`,
+  // Ranking por rodada: a rodada de cada jogo encerrado. Placares antigos ficam com NULL e são completados.
+  `ALTER TABLE match_results ADD COLUMN IF NOT EXISTS round SMALLINT`,
 ];
 
 export async function migrate(pool: Pool) {
@@ -260,6 +262,9 @@ export function createPostgresStore(pool: Pool): Store {
         );
         return rows.map(toUser);
       },
+      async rename(id, name) {
+        await pool.query("UPDATE user_groups SET name = $2 WHERE id = $1", [id, name]);
+      },
       async remove(id) {
         await pool.query("DELETE FROM user_groups WHERE id = $1", [id]);
       },
@@ -284,6 +289,7 @@ export function createPostgresStore(pool: Pool): Store {
             competition: row.competition,
             homeScore: Number(row.home_score),
             awayScore: Number(row.away_score),
+            round: row.round === null || row.round === undefined ? null : Number(row.round),
           });
         }
         return found;
@@ -291,12 +297,12 @@ export function createPostgresStore(pool: Pool): Store {
       async save(results) {
         for (const r of results) {
           await pool.query(
-            `INSERT INTO match_results (match_id, competition, home_score, away_score, saved_at)
-             VALUES ($1, $2, $3, $4, now())
+            `INSERT INTO match_results (match_id, competition, home_score, away_score, round, saved_at)
+             VALUES ($1, $2, $3, $4, $5, now())
              ON CONFLICT (match_id) DO UPDATE
                SET competition = EXCLUDED.competition, home_score = EXCLUDED.home_score,
-                   away_score = EXCLUDED.away_score, saved_at = now()`,
-            [r.matchId, r.competition, r.homeScore, r.awayScore]
+                   away_score = EXCLUDED.away_score, round = EXCLUDED.round, saved_at = now()`,
+            [r.matchId, r.competition, r.homeScore, r.awayScore, r.round]
           );
         }
       },

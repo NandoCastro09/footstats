@@ -103,6 +103,10 @@ export function createMemoryStore(): Store {
         const list = [...(members.get(groupId)?.entries() ?? [])].sort((a, b) => a[1].localeCompare(b[1]));
         return list.map(([userId]) => users.get(userId)).filter((u): u is UserRecord => !!u).map((u) => ({ ...u }));
       },
+      async rename(id, name) {
+        const group = groups.get(id);
+        if (group) group.name = name;
+      },
       async remove(id) {
         groups.delete(id);
         members.delete(id);

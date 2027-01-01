@@ -255,8 +255,17 @@ export interface RankingEntry {
   isMe: boolean;
 }
 
-export interface GroupDetail extends GroupSummary {
+/** Pontos de uma rodada só (ex.: quem fez mais pontos na rodada 19). */
+export interface RoundRanking {
+  round: number;
   ranking: RankingEntry[];
+}
+
+export interface GroupDetail extends GroupSummary {
+  /** Ranking geral: todos os jogos encerrados. */
+  ranking: RankingEntry[];
+  /** Rodadas com pelo menos um jogo palpitado já encerrado, da mais recente para a mais antiga. */
+  rounds: RoundRanking[];
 }
 
 /** O que alguém vê no link de convite, antes de entrar. */

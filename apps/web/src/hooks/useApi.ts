@@ -147,6 +147,18 @@ export function useLeaveGroup() {
   });
 }
 
+export function useRenameGroup() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, name }: { id: string; name: string }) => api.groups.rename(id, name),
+    onSuccess: (group) => {
+      // A página do bolão já mostra o nome novo; a lista de bolões busca de novo.
+      queryClient.setQueryData(queryKeys.group(group.id), group);
+      return queryClient.invalidateQueries({ queryKey: queryKeys.groups, exact: true });
+    },
+  });
+}
+
 export function useDeleteGroup() {
   const queryClient = useQueryClient();
   return useMutation({

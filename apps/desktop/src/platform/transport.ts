@@ -6,7 +6,7 @@
 // (electron/preload.ts → electron/http.ts), que é quem acessa a rede.
 
 export interface TransportRequest {
-  method: "GET" | "POST" | "PUT" | "DELETE";
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   path: string;
   headers: Record<string, string>;
   body?: string;

@@ -7,7 +7,7 @@ import { getSettings } from "./settings";
 
 // Porta fechada: a conexão é recusada de verdade, igual a um servidor fora do ar.
 const UNREACHABLE_URL = "http://127.0.0.1:9";
-const METHODS: HttpMethod[] = ["GET", "POST", "PUT", "DELETE"];
+const METHODS: HttpMethod[] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 // Só estes cabeçalhos passam: a interface não consegue mandar cookies, Authorization etc.
 const ALLOWED_HEADERS = new Set([
   "accept",

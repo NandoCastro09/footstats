@@ -187,6 +187,11 @@ export const api = {
       request<GroupDetail>(`/api/groups/invite/${encodeURIComponent(code)}/join`, { method: "POST" }),
     leave: (id: string) =>
       request<void>(`/api/groups/${encodeURIComponent(id)}/members/me`, { method: "DELETE" }, false),
+    rename: (id: string, name: string) =>
+      request<GroupDetail>(`/api/groups/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ name }),
+      }),
     remove: (id: string) =>
       request<void>(`/api/groups/${encodeURIComponent(id)}`, { method: "DELETE" }, false),
   },

@@ -88,7 +88,7 @@ export async function createApp({
   const isAllowedOrigin = createOriginMatcher(env.CORS_ORIGIN);
   await app.register(cors, {
     origin: (origin, callback) => callback(null, isAllowedOrigin(origin)),
-    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   });
 
   registerErrorHandler(app);

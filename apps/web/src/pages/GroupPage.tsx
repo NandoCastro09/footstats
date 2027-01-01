@@ -1,14 +1,16 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Check, Copy, LogOut, Share2, Trash2 } from "lucide-react";
+import { ArrowLeft, Check, Copy, LogOut, Pencil, Share2, Trash2 } from "lucide-react";
 import Button from "../components/Button";
 import ErrorState from "../components/ErrorState";
 import Modal from "../components/Modal";
+import Select from "../components/Select";
 import PageHero from "../components/PageHero";
 import { TableSkeleton } from "../components/skeletons/PageSkeletons";
 import GroupSignIn from "../components/groups/GroupSignIn";
 import GroupMatches from "../components/groups/GroupMatches";
 import RankingTable from "../components/groups/RankingTable";
+import RenameGroupModal from "../components/groups/RenameGroupModal";
 import MatchTabs, { type TabItem } from "../components/match/MatchTabs";
 import { panelId, tabId } from "../components/match/tabIds";
 import { useToast } from "../components/toast/toastContext";
@@ -74,12 +76,19 @@ function GroupView({ group }: { group: GroupDetail }) {
   const [confirming, setConfirming] = useState(false);
   const [copied, setCopied] = useState(false);
   const [tab, setTab] = useState<GroupTab>("jogos");
+  const [renaming, setRenaming] = useState(false);
+  // "geral" ou o número da rodada, como texto (valor do <select>).
+  const [rankingView, setRankingView] = useState("geral");
 
   const competition = competitions.find((c) => c.code === group.competition);
   const inviteLink = `${window.location.origin}/convite/${group.inviteCode}`;
   const inviteText = `Entra no meu bolão "${group.name}" no FootStats: ${inviteLink}`;
   const canShare = typeof navigator.share === "function";
   const me = group.ranking.find((entry) => entry.isMe);
+  // API antiga não manda as rodadas: aí só existe o ranking geral.
+  const rounds = group.rounds ?? [];
+  const selectedRound = rounds.find((r) => String(r.round) === rankingView);
+  const shownRanking = selectedRound?.ranking ?? group.ranking;
 
   // No celular abre o menu de compartilhar do sistema; no computador, o WhatsApp Web.
   async function shareInvite() {
@@ -177,13 +186,32 @@ function GroupView({ group }: { group: GroupDetail }) {
             <GroupMatches competition={group.competition} />
           ) : (
             <div className="space-y-4">
-              <p className="text-sm text-ink-2">
-                {group.memberCount} {group.memberCount === 1 ? "participante" : "participantes"}
-              </p>
-              <RankingTable ranking={group.ranking} />
+              <div className="flex flex-wrap items-end justify-between gap-x-4">
+                <p className="pb-5 text-sm text-ink-2">
+                  {group.memberCount} {group.memberCount === 1 ? "participante" : "participantes"}
+                </p>
+                {rounds.length > 0 && (
+                  <Select
+                    label="Ver ranking"
+                    className="w-48"
+                    value={selectedRound ? rankingView : "geral"}
+                    onChange={(event) => setRankingView(event.target.value)}
+                  >
+                    <option value="geral">Geral</option>
+                    {rounds.map((r) => (
+                      <option key={r.round} value={String(r.round)}>
+                        Rodada {r.round}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </div>
+              <RankingTable ranking={shownRanking} />
               <p className="text-sm text-muted">
-                Contam os palpites nos jogos do {competition?.name ?? "campeonato"} já encerrados. Empate em pontos é
-                desfeito pelo número de placares exatos.
+                {selectedRound
+                  ? `Só os jogos da rodada ${selectedRound.round} já encerrados.`
+                  : `Contam os palpites nos jogos do ${competition?.name ?? "campeonato"} já encerrados.`}{" "}
+                Empate em pontos é desfeito pelo número de placares exatos.
               </p>
             </div>
           )}
@@ -192,7 +220,16 @@ function GroupView({ group }: { group: GroupDetail }) {
 
       {group.memberCount > 1 && invite}
 
-      <div className="border-t border-line pt-6">
+      <div className="flex flex-wrap gap-3 border-t border-line pt-6">
+        {group.isOwner && (
+          <Button
+            variant="ghost"
+            onClick={() => setRenaming(true)}
+            icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
+          >
+            Renomear bolão
+          </Button>
+        )}
         <Button
           variant="ghost"
           onClick={() => setConfirming(true)}
@@ -207,6 +244,15 @@ function GroupView({ group }: { group: GroupDetail }) {
           {group.isOwner ? "Excluir bolão" : "Sair do bolão"}
         </Button>
       </div>
+
+      {group.isOwner && (
+        <RenameGroupModal
+          isOpen={renaming}
+          groupId={group.id}
+          currentName={group.name}
+          onClose={() => setRenaming(false)}
+        />
+      )}
 
       <Modal
         isOpen={confirming}

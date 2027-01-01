@@ -200,14 +200,97 @@ describe.each([
     const first = (await app.inject({ url: `/api/groups/${group.id}`, headers: auth(nando.token) })).json().data.ranking;
     expect(first[0].points).toBe(3);
     const saved = await app.store.results.getMany([m1.id]);
-    expect(saved.get(m1.id)).toEqual({ matchId: m1.id, competition: "BSA", homeScore: m1.homeScore, awayScore: m1.awayScore });
+    expect(saved.get(m1.id)).toEqual({
+      matchId: m1.id,
+      competition: "BSA",
+      homeScore: m1.homeScore,
+      awayScore: m1.awayScore,
+      round: m1.round,
+    });
 
     // Jogo que a fonte não lista mais: vale o placar guardado.
     const fake = { ...m1, id: "jogo-guardado" };
-    await app.store.results.save([{ matchId: fake.id, competition: "BSA", homeScore: 2, awayScore: 0 }]);
+    await app.store.results.save([{ matchId: fake.id, competition: "BSA", homeScore: 2, awayScore: 0, round: m1.round }]);
     await guess(app, nando.user, fake, 2, 0);
     const second = (await app.inject({ url: `/api/groups/${group.id}`, headers: auth(nando.token) })).json().data.ranking;
     expect(second[0]).toMatchObject({ points: 6, exact: 2, scored: 2 });
+  });
+
+  it("placar salvo sem rodada (antes do ranking por rodada) é completado pela fonte", async () => {
+    const { app, login, createGroup } = await setup();
+    const nando = await login("nando@gmail.com");
+    const group = (await createGroup(nando.token)).json().data as GroupDetail;
+    const [m1] = (await finishedMatches(app)).filter((m) => m.competition === "BSA");
+    await app.store.results.save([{ matchId: m1.id, competition: "BSA", homeScore: m1.homeScore!, awayScore: m1.awayScore!, round: null }]);
+    await guess(app, nando.user, m1, m1.homeScore!, m1.awayScore!);
+
+    const detail = (await app.inject({ url: `/api/groups/${group.id}`, headers: auth(nando.token) })).json().data as GroupDetail;
+    expect(detail.rounds.map((r) => r.round)).toEqual([m1.round]);
+    expect((await app.store.results.getMany([m1.id])).get(m1.id)?.round).toBe(m1.round);
+  });
+
+  it("ranking por rodada: cada rodada conta só os seus jogos", async () => {
+    const { app, login, createGroup } = await setup();
+    const nando = await login("nando@gmail.com");
+    const ana = await login("ana@gmail.com");
+    const group = (await createGroup(nando.token)).json().data as GroupDetail;
+    await app.inject({ method: "POST", url: `/api/groups/invite/${group.inviteCode}/join`, headers: auth(ana.token) });
+
+    // O mock só tem jogos encerrados de uma rodada: o jogo da rodada anterior fica guardado no banco.
+    const late = (await finishedMatches(app)).find((m) => m.competition === "BSA" && m.round > 1)!;
+    const early = { ...late, id: "jogo-rodada-anterior", round: late.round - 1, homeScore: 1, awayScore: 1 };
+    await app.store.results.save([
+      { matchId: early.id, competition: "BSA", homeScore: 1, awayScore: 1, round: early.round },
+    ]);
+
+    // Nando acerta o placar do jogo antigo; Ana acerta o do jogo mais recente.
+    await guess(app, nando.user, early, early.homeScore!, early.awayScore!);
+    await guess(app, ana.user, late, late.homeScore!, late.awayScore!);
+
+    const detail = (await app.inject({ url: `/api/groups/${group.id}`, headers: auth(nando.token) })).json().data as GroupDetail;
+    expect(detail.rounds.map((r) => r.round)).toEqual([late.round, early.round]);
+
+    const [lateRound, earlyRound] = detail.rounds;
+    expect(lateRound.ranking[0]).toMatchObject({ name: "ana", points: 3, position: 1 });
+    expect(lateRound.ranking.find((r) => r.name === "nando")).toMatchObject({ points: 0, scored: 0, isMe: true });
+    expect(earlyRound.ranking[0]).toMatchObject({ name: "nando", points: 3, position: 1 });
+
+    // No geral os dois empatam com 3 pontos e 1 exato: dividem o 1º lugar.
+    expect(detail.ranking.map((r) => r.position)).toEqual([1, 1]);
+  });
+
+  it("renomear: só o dono, com as mesmas regras de nome", async () => {
+    const { app, login, createGroup } = await setup();
+    const nando = await login("nando@gmail.com");
+    const ana = await login("ana@gmail.com");
+    const group = (await createGroup(nando.token)).json().data as GroupDetail;
+    await app.inject({ method: "POST", url: `/api/groups/invite/${group.inviteCode}/join`, headers: auth(ana.token) });
+
+    const rename = (token: string | null, name: unknown) =>
+      app.inject({
+        method: "PATCH",
+        url: `/api/groups/${group.id}`,
+        headers: token ? auth(token) : {},
+        payload: { name },
+      });
+
+    expect((await rename(null, "Sem conta")).statusCode).toBe(401);
+    expect((await rename(ana.token, "Bolão da Ana")).statusCode).toBe(403);
+    expect((await rename(nando.token, "ab")).statusCode).toBe(400);
+    expect((await rename(nando.token, "x".repeat(41))).statusCode).toBe(400);
+
+    const ok = await rename(nando.token, "  Bolão dos amigos  ");
+    expect(ok.statusCode).toBe(200);
+    const renamed = ok.json().data as GroupDetail;
+    expect(renamed).toMatchObject({ name: "Bolão dos amigos", inviteCode: group.inviteCode, memberCount: 2 });
+
+    // O convite continua o mesmo e já mostra o nome novo.
+    const invite = (await app.inject({ url: `/api/groups/invite/${group.inviteCode}` })).json().data;
+    expect(invite.name).toBe("Bolão dos amigos");
+
+    // Quem não é membro não descobre o bolão pelo id.
+    const caio = await login("caio@gmail.com");
+    expect((await rename(caio.token, "Invasão")).statusCode).toBe(404);
   });
 
   it("sair e excluir: o dono não sai, só o dono exclui", async () => {

@@ -3,7 +3,7 @@
 // por uma versão que envia a requisição ao processo principal do Electron via IPC.
 
 export interface TransportRequest {
-  method: "GET" | "POST" | "PUT" | "DELETE";
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   /** Caminho relativo à API, ex.: "/api/matches?status=live". */
   path: string;
   headers: Record<string, string>;
